@@ -26,7 +26,8 @@ jobs:
           nix develop --no-update-lock-file -c bash -euc '
             Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
             pid=$!
-            trap "kill $pid 2>/dev/null || true" EXIT
+            export XDG_STATE_HOME="$(mktemp -d)"
+            trap "kill $pid 2>/dev/null || true; rm -rf \"$XDG_STATE_HOME\"" EXIT
             export DISPLAY=:99 GDK_BACKEND=x11 GSK_RENDERER=cairo
             for i in $(seq 1 50); do
               [ -S /tmp/.X11-unix/X99 ] && break
@@ -34,16 +35,17 @@ jobs:
             done
             set -o pipefail
             timeout 30s nix run --no-update-lock-file .#default -- --smoke | tee native-smoke.log
-            grep -q "SYNTRAVA_NATIVE_WINDOW PASS" native-smoke.log
-            grep -q "SYNTRAVA_WORKSPACE_FIXTURE PASS" native-smoke.log
+            grep -q "SYNTRAVA_PERSISTENT_WORKSPACE PASS" native-smoke.log
             timeout 30s nix run --no-update-lock-file .#default -- --smoke --narrow | tee native-narrow-smoke.log
-            grep -q "SYNTRAVA_WORKSPACE_FIXTURE PASS" native-narrow-smoke.log
+            grep -q "SYNTRAVA_PERSISTENT_WORKSPACE PASS" native-narrow-smoke.log
           '
       - name: Installed native Wayland window smoke
         run: |
           nix develop --no-update-lock-file -c bash -euc '
             export XDG_RUNTIME_DIR="$(mktemp -d)"
             chmod 700 "$XDG_RUNTIME_DIR"
+            export XDG_STATE_HOME="$XDG_RUNTIME_DIR/state"
+            mkdir -m 700 "$XDG_STATE_HOME"
             export WAYLAND_DISPLAY=syntrava-ci
             export GDK_BACKEND=wayland GSK_RENDERER=cairo
             unset DISPLAY
@@ -61,8 +63,7 @@ jobs:
             # Ubuntu runner supplies the session bus tooling/configuration.
             # The app and compositor remain pinned Nix packages.
             timeout 30s /usr/bin/dbus-run-session --dbus-daemon=/usr/bin/dbus-daemon -- nix run --no-update-lock-file .#default -- --smoke | tee native-wayland-smoke.log
-            grep -q "SYNTRAVA_NATIVE_WINDOW PASS" native-wayland-smoke.log
-            grep -q "SYNTRAVA_WORKSPACE_FIXTURE PASS" native-wayland-smoke.log
+            grep -q "SYNTRAVA_PERSISTENT_WORKSPACE PASS" native-wayland-smoke.log
           '
       - name: Capture installed native workspace screenshots
         run: nix develop --no-update-lock-file -c bash scripts/capture-workspace.sh qa-screenshots
