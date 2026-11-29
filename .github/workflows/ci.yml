@@ -44,6 +44,7 @@ jobs:
             export WAYLAND_DISPLAY=syntrava-ci
             export GDK_BACKEND=wayland GSK_RENDERER=cairo
             unset DISPLAY
+            export GTK_A11Y=none
             weston --backend=headless --renderer=pixman --socket="$WAYLAND_DISPLAY" --idle-time=0 > weston.log 2>&1 &
             pid=$!
             trap "kill $pid 2>/dev/null || true; rm -rf \"$XDG_RUNTIME_DIR\"" EXIT
@@ -54,7 +55,9 @@ jobs:
             done
             [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || { cat weston.log; exit 1; }
             set -o pipefail
-            timeout 30s dbus-run-session -- nix run --no-update-lock-file .#default -- --smoke | tee native-wayland-smoke.log
+            # Ubuntu runner supplies the session bus tooling/configuration.
+            # The app and compositor remain pinned Nix packages.
+            timeout 30s /usr/bin/dbus-run-session --dbus-daemon=/usr/bin/dbus-daemon -- nix run --no-update-lock-file .#default -- --smoke | tee native-wayland-smoke.log
             grep -q "SYNTRAVA_NATIVE_WINDOW PASS" native-wayland-smoke.log
           '
       - name: Lock unchanged
