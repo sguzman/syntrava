@@ -7,3 +7,16 @@
   :build-operation "program-op"
   :build-pathname "syntrava"
   :entry-point "syntrava/desktop:main")
+
+(asdf:defsystem "syntrava/store"
+  :description "Versioned local workspace metadata"
+  :depends-on ("sqlite")
+  :components ((:file "src/store"))
+  :in-order-to ((test-op (test-op "syntrava/store-tests"))))
+
+(asdf:defsystem "syntrava/store-tests"
+  :depends-on ("syntrava/store" "fiveam")
+  :components ((:file "tests/store"))
+  :perform (test-op (op system)
+             (declare (ignore op system))
+             (uiop:symbol-call :syntrava/store-tests :run-tests)))

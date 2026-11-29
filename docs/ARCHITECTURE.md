@@ -76,3 +76,7 @@ D01 Linux-first GTK4/Libadwaita; validate cl-gtk4 and native bindings in S1. D02
 | Performance budgets | S1 baseline; refine S2/S8 | Measure real workload before imposing thresholds. |
 
 Record each selected implementation dependency and trade-off in a short ADR at its gate. Do not accumulate speculative libraries or frameworks in S0. No outstanding design choice blocks finishing bootstrap; none of these future choices is represented as verified.
+
+### S1.3 decision: temporary workspace metadata store
+
+Use pinned Nixpkgs `sbclPackages.sqlite` (ASDF sqlite) and SQLite itself for the small S1 workspace state. The public store API owns project/session mutations, owner checks, selection and exact text; SQL parameters are bound, schema version is explicit, foreign keys are enabled and synchronous=FULL. IDs remain stable across rename and restart. Embedded NUL is rejected explicitly because text binding semantics may truncate it. Unknown schema fails closed. This database is the sole S1 metadata authority, not a second history database. No transcripts or request events are stored here. S2 must migrate and verify the project/session/draft/selection values before retiring the S1 database, with the original retained for recovery. The desktop must use a serialized writer and private XDG directory; neither is connected in this commit. FiveAM exercises the isolated API before GUI integration. No claim of crash-injection or host permission verification yet.

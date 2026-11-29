@@ -5,7 +5,7 @@
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
-      lisp = pkgs.sbcl.withPackages (ps: [ ps.fiveam ps.cffi ps.cl-gtk4 ps.cl-gtk4_dot_adw ]);
+      lisp = pkgs.sbcl.withPackages (ps: [ ps.fiveam ps.cffi ps.cl-gtk4 ps.cl-gtk4_dot_adw ps.sqlite ]);
       # Evaluate the high-level binding separately from the working native pilot.
       bindingLisp = pkgs.sbcl.withPackages (ps: [
         ps.cl-gtk4
@@ -51,6 +51,20 @@
       };
       checks.${system} = {
         release = package;
+        store-tests = pkgs.runCommand "syntrava-store-tests" {
+          nativeBuildInputs = [ lisp ];
+          buildInputs = [ pkgs.sqlite ];
+          LD_LIBRARY_PATH = libraryPath;
+        } ''
+          export HOME="$TMPDIR/home"
+          mkdir -p "$HOME"
+          cd ${self}
+          sbcl --no-userinit --no-sysinit --non-interactive \
+            --eval '(require :asdf)' \
+            --eval '(asdf:load-asd (truename "syntrava.asd"))' \
+            --eval '(asdf:test-system :syntrava/store)'
+          touch "$out"
+        '';
         gtk-binding = pkgs.runCommand "syntrava-gtk-binding-probe" {
           nativeBuildInputs = [ bindingLisp pkgs.gobject-introspection ];
           buildInputs = bindingNative;
