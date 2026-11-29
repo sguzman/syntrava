@@ -2,7 +2,7 @@
 
 Syntrava should look like a deliberate workstation, not a developer diagnostics console. Native GTK4/Libadwaita, with real text selection, standard shortcuts, accessibility and system theme support. Use native widgets and CSS sparingly; no custom rendering engine.
 
-## Layout proposal (schematic, not implemented)
+## Layout proposal (schematic; S1.2 preview in progress)
 
 ```text
 ┌ Syntrava ───────────── Project ▾ ─────────────── Overview · Settings ┐

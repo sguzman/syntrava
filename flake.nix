@@ -5,7 +5,7 @@
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
-      lisp = pkgs.sbcl.withPackages (ps: [ ps.fiveam ps.cffi ]);
+      lisp = pkgs.sbcl.withPackages (ps: [ ps.fiveam ps.cffi ps.cl-gtk4 ps.cl-gtk4_dot_adw ]);
       # Evaluate the high-level binding separately from the working native pilot.
       bindingLisp = pkgs.sbcl.withPackages (ps: [
         ps.cl-gtk4
@@ -15,14 +15,14 @@
         gtk4 libadwaita glib gobject-introspection graphene pango
         gdk-pixbuf cairo harfbuzz
       ];
-      native = with pkgs; [ gtk4 libadwaita glib sqlite ];
+      native = bindingNative ++ [ pkgs.sqlite ];
       tools = [ lisp pkgs.pkg-config pkgs.stdenv.cc pkgs.xorg-server pkgs.weston ];
       libraryPath = pkgs.lib.makeLibraryPath native;
       package = pkgs.stdenvNoCC.mkDerivation {
         pname = "syntrava";
         version = "0.1.0";
         src = self;
-        nativeBuildInputs = [ lisp pkgs.makeWrapper pkgs.wrapGAppsHook4 ];
+        nativeBuildInputs = [ lisp pkgs.gobject-introspection pkgs.makeWrapper pkgs.wrapGAppsHook4 ];
         buildInputs = native;
         dontStrip = true;
         dontPatchELF = true;
@@ -46,7 +46,7 @@
         program = "${package}/bin/syntrava";
       };
       devShells.${system}.default = pkgs.mkShell {
-        packages = tools ++ native;
+        packages = tools ++ native ++ [ pkgs.gobject-introspection ];
         LD_LIBRARY_PATH = libraryPath;
       };
       checks.${system} = {
@@ -67,7 +67,7 @@
           touch "$out"
         '';
         environment = pkgs.runCommand "syntrava-bootstrap-environment" {
-          nativeBuildInputs = [ lisp pkgs.pkg-config ];
+          nativeBuildInputs = [ lisp pkgs.pkg-config pkgs.gobject-introspection ];
           buildInputs = native;
           LD_LIBRARY_PATH = libraryPath;
         } ''

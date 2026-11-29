@@ -35,6 +35,9 @@ jobs:
             set -o pipefail
             timeout 30s nix run --no-update-lock-file .#default -- --smoke | tee native-smoke.log
             grep -q "SYNTRAVA_NATIVE_WINDOW PASS" native-smoke.log
+            grep -q "SYNTRAVA_WORKSPACE_FIXTURE PASS" native-smoke.log
+            timeout 30s nix run --no-update-lock-file .#default -- --smoke --narrow | tee native-narrow-smoke.log
+            grep -q "SYNTRAVA_WORKSPACE_FIXTURE PASS" native-narrow-smoke.log
           '
       - name: Installed native Wayland window smoke
         run: |
@@ -59,6 +62,7 @@ jobs:
             # The app and compositor remain pinned Nix packages.
             timeout 30s /usr/bin/dbus-run-session --dbus-daemon=/usr/bin/dbus-daemon -- nix run --no-update-lock-file .#default -- --smoke | tee native-wayland-smoke.log
             grep -q "SYNTRAVA_NATIVE_WINDOW PASS" native-wayland-smoke.log
+            grep -q "SYNTRAVA_WORKSPACE_FIXTURE PASS" native-wayland-smoke.log
           '
       - name: Lock unchanged
         run: git diff --exit-code -- flake.lock
