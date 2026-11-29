@@ -11,9 +11,10 @@ Linux is the first target. The pinned Nix environment supplies SBCL, ASDF, FiveA
 ```sh
 nix develop
 nix flake check --no-update-lock-file
+nix run .#default
 ```
 
-The project is in its architecture and environment bootstrap phase. There is no application executable yet.
+Syntrava is in early native desktop development. The first executable is a minimal GTK/Libadwaita pilot; workspace features are not yet implemented.
 
 ## Project documentation
 

@@ -10,7 +10,7 @@ nom develop -c sbcl
 nix flake check --no-update-lock-file -L
 ```
 
-The shell supplies SBCL with FiveAM and CFFI, GTK4/Libadwaita/GLib, pkg-config, native compiler, SQLite, Xvfb. ASDF is bundled with SBCL. The metadata-only syntrava.asd declares no application components. There is intentionally no nix run target or release binary until S1. CI checks toolchain, ASDF and native dependency resolution; it does not claim application tests or GTK runtime smoke.
+The shell supplies SBCL with FiveAM and CFFI, GTK4/Libadwaita/GLib, pkg-config, native compiler, SQLite, Xvfb. ASDF is bundled with SBCL. S1.1 introduces the first ASDF application system and SBCL saved executable. Run `nix run .#default` for the native pilot, or `nix run .#default -- --smoke` inside a graphical session for the bounded mapped-window check. CI builds the package and runs the installed executable under Xvfb. Actual CI evidence is recorded in STATE.md; Xvfb is not Wayland/IME QA.
 
 ## Implementation standard
 
@@ -20,4 +20,4 @@ Interactive loop: load system in local REPL, edit/evaluate definition, inspect s
 
 ## Privacy and release
 
-Private local state under XDG_STATE_HOME/syntrava; configs under XDG_CONFIG_HOME/syntrava; cache under XDG_CACHE_HOME/syntrava. Use disposable synthetic fixtures, no real creds or transcripts in repo. No app data migration until explicit preview/approval. No application code in S0.
+Private local state under XDG_STATE_HOME/syntrava; configs under XDG_CONFIG_HOME/syntrava; cache under XDG_CACHE_HOME/syntrava. Use disposable synthetic fixtures, no real creds or transcripts in repo. No app data migration until explicit preview/approval. S0 is complete; S1 is authorized. Keep implementation within the active slice.

@@ -17,6 +17,10 @@ Reference philosophy CI run 46288793423 failed with duplicate dynamic x86_64-lin
 
 Final review: [second bootstrap CI](https://github.com/sguzman/syntrava/actions/runs/46293306672) passed at 3c6df97cb550f5021441040286f446ac40467e04. Planning and environment bootstrap accepted; S0 is complete. GTK bindings/rendering, package executable, persistence crash behavior and live integration remain future gates, not bootstrap failures.
 
-## S1 — ready, awaiting implementation authorization
+## S1 — native vertical slice (active)
 
-The bounded implementation sequence is in [roadmap](docs/ROADMAP.md#s1-handoff). No application code has been written. Await explicit approval to begin S1; do not automatically start it from a bootstrap completion request.
+Principal explicitly authorized application development on 2026-11-29. The bounded implementation sequence is in [roadmap](docs/ROADMAP.md#s1-handoff).
+
+- S1.1: first minimal native Libadwaita application, ASDF system, SBCL saved executable, Nix package and installed-window Xvfb smoke implemented. CI pending. A narrow CFFI pilot follows the philosophy reference's explicit native adapter; cl-gtk4 package availability is checked in CI and the high-level binding choice remains open before workspace implementation.
+- S1.2–S1.4: pending.
+- No project data, provider connections, tools, OpenViking or coordination implementation yet. No real Wayland QA performed.

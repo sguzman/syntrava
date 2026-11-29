@@ -1,4 +1,4 @@
-name: Bootstrap checks
+name: Native checks
 on:
   push:
   pull_request:
@@ -21,5 +21,20 @@ jobs:
         run: |
           nix develop --no-update-lock-file -c sbcl --version
           nix develop --no-update-lock-file -c pkg-config --modversion gtk4 libadwaita-1 glib-2.0 sqlite3
+      - name: Installed native window smoke
+        run: |
+          nix develop --no-update-lock-file -c bash -euc '
+            Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
+            pid=$!
+            trap "kill $pid 2>/dev/null || true" EXIT
+            export DISPLAY=:99 GDK_BACKEND=x11 GSK_RENDERER=cairo
+            for i in $(seq 1 50); do
+              [ -S /tmp/.X11-unix/X99 ] && break
+              sleep 0.1
+            done
+            set -o pipefail
+            timeout 30s nix run --no-update-lock-file .#default -- --smoke | tee native-smoke.log
+            grep -q "SYNTRAVA_NATIVE_WINDOW PASS" native-smoke.log
+          '
       - name: Lock unchanged
         run: git diff --exit-code -- flake.lock

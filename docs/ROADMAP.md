@@ -5,7 +5,7 @@ Each phase has a bounded outcome. Status refers to Syntrava, never to old Chatar
 | Phase | Status | Deliverable and exit gate |
 |---|---|---|
 | S0 Bootstrap | Complete | Product charter, source-based inventory, UX, architecture, integration plans, pinned Nix dev shell and green environment CI and final planning audit. S1 requires explicit principal approval before app code. |
-| S1 Native vertical slice | Ready; awaiting approval | GTK4/Libadwaita window, workspace rail, reader, composer, local project/session creation and draft save/reopen. Mock conversation fixture; no live requests. Wayland/IME/Unicode, resize and clean build smoke. |
+| S1 Native vertical slice | Active | GTK4/Libadwaita window, workspace rail, reader, composer, local project/session creation and draft save/reopen. Mock conversation fixture; no live requests. Wayland/IME/Unicode, resize and clean build smoke. |
 | S2 Durable history | Planned | Versioned authoritative journal, replay, disposable crash fixtures, independent read/search projection, complete local export and explicit read-only Chatarium import preview. Restart preserves drafts/history; corrupt/foreign records handled explicitly. |
 | S3 Manual inference | Planned | Authorized provider contract, mock text stream/cancellation and errors; exact send-time snapshot, one durable dispatch identity, completion/failure/unknown recovery, capability-aware model selection, no implicit resend. Real smoke only when authorized. |
 | S4 Workstation workflow | Planned | Project templates, searchable overview, attention annotations, status/elapsed/activity, local checkpoints and reviewable successor preparation, bounded UTF-8 context, clipboard-to-text and files, notifications. UI and restart tests; no automatic send. |
