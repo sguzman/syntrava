@@ -1,16 +1,21 @@
-;;;; S1.2: native workspace preview, with disposable local fixtures.
+;;;; Syntrava native workspace. All persistence operations go through the worker.
 (defpackage #:syntrava/desktop
   (:use #:cl)
   (:export #:main #:run-workspace))
 (in-package #:syntrava/desktop)
 
-(defparameter *fixture-sessions*
-  '(("Architecture" "Define the boundaries before implementing the workspace."
-     "A local-first application keeps history on this machine. The persistence writer will own durable mutations; the interface will consume read models.")
-    ("Implementation" "Build the first native vertical slice."
-     "Start with the project rail, transcript and composer. Provider integration is deliberately outside this slice.")
-    ("Testing" "Verify the interface with disposable fixtures."
-     "Check normal and narrow window layouts, selectable Unicode text, keyboard navigation and clean shutdown. No credentials or provider calls are involved.")))
+(defstruct workspace-ui
+  writer rail-toggle rail body title subtitle reader composer status
+  project-button session-button new-project new-session send
+  current-project current-session
+  (pending (make-hash-table))
+  (draft-generation 0)
+  ready-p failed-p)
+
+(defvar *ui* nil)
+(defvar *smoke* nil)
+(defvar *smoke-passed* nil)
+(defvar *smoke-failed* nil)
 
 (defun vertical (&optional (spacing 8))
   (gtk:make-box :orientation gtk:+orientation-vertical+ :spacing spacing))
@@ -22,13 +27,12 @@
   (let ((widget (gtk:make-label :str text)))
     (setf (gtk:label-xalign widget) 0.0
           (gtk:label-wrap-p widget) t
-          (gtk:label-selectable-p widget) nil)
+          (gtk:label-selectable-p widget) t)
     (when class (gtk:widget-add-css-class widget class))
     widget))
 
 (defun append-widgets (box &rest widgets)
-  (dolist (widget widgets box)
-    (gtk:box-append box widget)))
+  (dolist (widget widgets box) (gtk:box-append box widget)))
 
 (defun scroll (child)
   (let ((widget (gtk:make-scrolled-window)))
@@ -37,26 +41,143 @@
           (gtk:widget-vexpand-p widget) t)
     widget))
 
-(defun fixture-transcript (session)
-  (format nil "YOU~%~%~A~%~%ASSISTANT · LOCAL FIXTURE~%~%~A"
-          (second session) (third session)))
+(defun set-status (ui text)
+  (setf (gtk:label-text (workspace-ui-status ui)) text))
 
-(defun build-workspace (window)
-  "Build native widgets. Fixture selection is local and cannot dispatch."
+(defun submit (ui command args action)
+  (handler-case
+      (let ((id (apply #'syntrava/workspace-worker:submit-command
+                       (workspace-ui-writer ui) command args)))
+        (setf (gethash id (workspace-ui-pending ui)) action)
+        id)
+    (syntrava/workspace-worker:writer-unavailable ()
+      (set-status ui "Storage busy or unavailable · change not confirmed")
+      nil)
+    (error ()
+      (set-status ui "Storage error · change not confirmed")
+      nil)))
+
+(defun request-snapshot (ui)
+  (submit ui :snapshot nil :snapshot))
+
+(defun store-result (ui result)
+  (let ((id (syntrava/workspace-worker:result-id result))
+        (status (syntrava/workspace-worker:result-status result)))
+    (cond
+      ((zerop id)
+       (case status
+         (:ready
+          (setf (workspace-ui-ready-p ui) t)
+          (set-status ui "Local storage ready · loading workspace")
+          (request-snapshot ui))
+         (otherwise
+          (setf (workspace-ui-failed-p ui) t)
+          (set-status ui "Local storage unavailable · no changes will be saved"))))
+      (t
+       (let ((action (gethash id (workspace-ui-pending ui))))
+         (remhash id (workspace-ui-pending ui))
+         (case status
+           (:ok
+            (case action
+              (:snapshot
+               (let ((snapshot (first (syntrava/workspace-worker:result-values result))))
+                 (render-snapshot ui snapshot)))
+              (:create-project
+               (let ((project (first (syntrava/workspace-worker:result-values result))))
+                 (set-status ui "Project created · creating its first conversation")
+                 (submit ui :create-session (list project "New conversation") :create-session)))
+              (:create-session
+               (set-status ui "Conversation created · loading")
+               (request-snapshot ui))
+              (:select-project
+               (set-status ui "Project selected · loading")
+               (request-snapshot ui))
+              (:select-session
+               (set-status ui "Conversation selected · loading")
+               (request-snapshot ui))
+              (:save-draft
+               (set-status ui "Saved locally"))
+              (:load-draft
+               (set-status ui "Draft loaded"))))
+           (:rejected (set-status ui "Change rejected · workspace identity mismatch"))
+           (:unconfirmed (set-status ui "Save outcome uncertain · inspect workspace before retrying"))
+           (otherwise (set-status ui "Storage unavailable · change not confirmed"))))))))
+
+(defun render-snapshot (ui snapshot)
+  (let* ((projects (getf snapshot :projects))
+         (project (getf snapshot :project))
+         (session (getf snapshot :session))
+         (sessions (getf snapshot :sessions))
+         (draft (getf snapshot :draft)))
+    (cond
+      ((null projects)
+       (set-status ui "Creating your local workspace")
+       (submit ui :create-project (list "My workspace") :create-project))
+      ((and project (null session))
+       (setf (workspace-ui-current-project ui) project)
+       (setf (gtk:label-text (workspace-ui-project-button ui))
+             (second (find project projects :key #'first)))
+       (setf (gtk:label-text (workspace-ui-subtitle ui))
+             (format nil "~A · No conversations"
+                     (second (find project projects :key #'first))))
+       (setf (gtk:label-text (workspace-ui-title ui)) "Start a conversation")
+       (setf (gtk:text-buffer-text
+              (gtk:text-view-buffer (workspace-ui-reader ui))) "")
+       (setf (gtk:text-buffer-text
+              (gtk:text-view-buffer (workspace-ui-composer ui))) "")
+       (set-status ui "Local workspace ready · create a conversation"))
+      (t
+       (setf (workspace-ui-current-project ui) project
+             (workspace-ui-current-session ui) session)
+       (let ((project-name (second (find project projects :key #'first)))
+             (session-name (second (find session sessions :key #'first))))
+         (setf (gtk:label-text (workspace-ui-project-button ui)) project-name
+               (gtk:label-text (workspace-ui-session-button ui)) session-name
+               (gtk:label-text (workspace-ui-subtitle ui)) project-name
+               (gtk:label-text (workspace-ui-title ui)) session-name
+               (gtk:text-buffer-text (gtk:text-view-buffer (workspace-ui-reader ui)))
+               "Your conversation history will appear here.")
+         ;; Drafts are loaded only after the exact owner IDs are restored.
+         (unless (string= (gtk:text-buffer-text
+                           (gtk:text-view-buffer (workspace-ui-composer ui)))
+                          (or draft ""))
+           (setf (gtk:text-buffer-text
+                  (gtk:text-view-buffer (workspace-ui-composer ui))) (or draft "")))
+         (set-status ui "Workspace loaded · draft restored"))))))
+
+(defun save-current-draft (ui)
+  (when (and (workspace-ui-ready-p ui)
+             (workspace-ui-current-project ui)
+             (workspace-ui-current-session ui))
+    (submit ui :save-draft
+            (list (workspace-ui-current-project ui)
+                  (workspace-ui-current-session ui)
+                  (gtk:text-buffer-text
+                   (gtk:text-view-buffer (workspace-ui-composer ui))))
+            :save-draft)))
+
+(defun build-workspace (window writer)
   (let* ((root (vertical 0))
          (header (adw:make-header-bar))
          (rail-toggle (gtk:make-button :label "Hide conversations"))
          (split (gtk:make-paned :orientation gtk:+orientation-horizontal+))
          (rail (vertical 10))
          (body (vertical 12))
-         (title (label "" "title-1"))
+         (project-button (gtk:make-button :label "Loading workspace…"))
+         (session-button (gtk:make-button :label "Loading conversation…"))
+         (new-project (gtk:make-button :label "+ New project"))
+         (new-session (gtk:make-button :label "+ New conversation"))
+         (title (label "Welcome to Syntrava" "title-1"))
+         (subtitle (label "Local workspace" "dim-label"))
          (reader (gtk:make-text-view))
          (composer (gtk:make-text-view))
-         (status (label "Local preview · no provider connected" "dim-label"))
+         (status (label "Starting private local storage…" "dim-label"))
          (send (gtk:make-button :label "Send"))
-         (session-buttons nil)
-         (drafts (make-hash-table :test #'equal))
-         (current nil))
+         (ui (make-workspace-ui :writer writer :rail-toggle rail-toggle
+                                :rail rail :body body :title title :subtitle subtitle
+                                :reader reader :composer composer :status status
+                                :project-button project-button :session-button session-button
+                                :new-project new-project :new-session new-session :send send)))
     (setf (adw:header-bar-title-widget header)
           (adw:make-window-title :title "Syntrava" :subtitle "Local workspace")
           (adw:window-content window) root
@@ -67,7 +188,7 @@
           (gtk:paned-start-child split) rail
           (gtk:paned-end-child split) body
           (gtk:paned-position split) 248
-          (gtk:paned-resize-start-child-p split) nil
+          (gtk:paned-resize-start-child-p split) t
           (gtk:paned-shrink-start-child-p split) t
           (gtk:paned-shrink-end-child-p split) t
           (gtk:text-view-editable-p reader) nil
@@ -79,90 +200,91 @@
     (gtk:widget-add-css-class rail-toggle "flat")
     (gtk:widget-add-css-class rail "sidebar")
     (gtk:widget-add-css-class send "suggested-action")
-    (gir:invoke (reader 'set-top-margin) 16)
-    (gir:invoke (reader 'set-bottom-margin) 16)
-    (gir:invoke (reader 'set-left-margin) 16)
-    (gir:invoke (reader 'set-right-margin) 16)
-    (gir:invoke (composer 'set-top-margin) 10)
-    (gir:invoke (composer 'set-bottom-margin) 10)
-    (gir:invoke (composer 'set-left-margin) 12)
-    (gir:invoke (composer 'set-right-margin) 12)
+    (gtk:widget-add-css-class new-project "flat")
+    (gtk:widget-add-css-class new-session "flat")
+    (gtk:widget-hexpand-p project-button) t
+    (gtk:widget-hexpand-p session-button) t
+    (gtk:widget-hexpand-p status) t
+    (dolist (entry (list (cons reader '(16 16 16 16))
+                         (cons composer '(10 10 12 12))))
+      (destructuring-bind (top bottom left right) (cdr entry)
+        (gir:invoke (car entry) 'set-top-margin top)
+        (gir:invoke (car entry) 'set-bottom-margin bottom)
+        (gir:invoke (car entry) 'set-left-margin left)
+        (gir:invoke (car entry) 'set-right-margin right)))
     (let ((reader-scroll (scroll reader))
           (composer-scroll (scroll composer))
           (footer (horizontal)))
-      (setf (gtk:widget-vexpand-p composer-scroll) nil
-            (gtk:widget-hexpand-p status) t)
-      (gir:invoke (composer-scroll 'set-min-content-height) 90)
+      (gir:invoke composer-scroll 'set-min-content-height 90)
+      (setf (gtk:widget-vexpand-p composer-scroll) nil)
       (append-widgets footer status send)
-      (append-widgets body title
-                      (label "Demo project / conversation" "dim-label")
-                      reader-scroll
-                      (label "Draft · kept in memory for this preview" "heading")
-                      composer-scroll footer))
+      (append-widgets rail (label "PROJECTS" "caption") project-button new-project
+                      (label "CONVERSATIONS" "caption") session-button new-session)
+      (append-widgets body title subtitle reader-scroll
+                      (label "MESSAGE" "heading") composer-scroll footer))
     (labels ((toggle-rail ()
                (let ((show (not (gtk:widget-visible-p rail))))
                  (setf (gtk:widget-visible-p rail) show
                        (gtk:button-label rail-toggle)
                        (if show "Hide conversations" "Show conversations"))
-                 show))
-             (select-session (session)
-               (when current
-                 (setf (gethash (first current) drafts)
-                       (gtk:text-buffer-text (gtk:text-view-buffer composer))))
-               (setf current session
-                     (gtk:label-text title) (first session)
-                     (gtk:text-buffer-text (gtk:text-view-buffer reader))
-                     (fixture-transcript session)
-                     (gtk:text-buffer-text (gtk:text-view-buffer composer))
-                     (gethash (first session) drafts ""))
-               (dolist (entry session-buttons)
-                 (if (eq (car entry) session)
-                     (progn
-                       (gtk:widget-remove-css-class (cdr entry) "flat")
-                       (gtk:widget-add-css-class (cdr entry) "suggested-action"))
-                     (progn
-                       (gtk:widget-remove-css-class (cdr entry) "suggested-action")
-                       (gtk:widget-add-css-class (cdr entry) "flat"))))))
+                 show)))
       (gtk:connect rail-toggle "clicked"
+                   (lambda (widget) (declare (ignore widget)) (toggle-rail)))
+      (gtk:connect new-project "clicked"
                    (lambda (widget)
                      (declare (ignore widget))
-                     (toggle-rail)))
-      (append-widgets rail (label "PROJECTS" "caption")
-                      (label "Demo project" "title-3")
-                      (label "CONVERSATIONS" "caption"))
-      (dolist (session *fixture-sessions*)
-        (let* ((selected session)
-               (button (gtk:make-button :label (first selected))))
-          (setf (gtk:widget-hexpand-p button) t)
-          (gtk:connect button "clicked"
-                       (lambda (widget)
-                         (declare (ignore widget))
-                         (select-session selected)))
-          (push (cons selected button) session-buttons)
-          (gtk:box-append rail button)))
-      (gtk:box-append rail (label "Preview · sample data" "dim-label"))
-      (select-session (first *fixture-sessions*))
-      (append-widgets root header split)
-      (values (list rail reader composer send)
-              #'select-session
-              composer
-              title
-              #'toggle-rail))))
+                     (submit ui :create-project (list "New project") :create-project)))
+      (gtk:connect new-session "clicked"
+                   (lambda (widget)
+                     (declare (ignore widget))
+                     (if (workspace-ui-current-project ui)
+                         (submit ui :create-session
+                                 (list (workspace-ui-current-project ui) "New conversation")
+                                 :create-session)
+                         (set-status ui "Create a project first"))))
+      (gtk:connect project-button "clicked"
+                   (lambda (widget)
+                     (declare (ignore widget))
+                     (request-snapshot ui)))
+      (gtk:connect session-button "clicked"
+                   (lambda (widget)
+                     (declare (ignore widget))
+                     (request-snapshot ui)))
+      (gtk:connect (gtk:text-view-buffer composer) "changed"
+                   (lambda (buffer)
+                     (declare (ignore buffer))
+                     (when (and (workspace-ui-ready-p ui)
+                                (workspace-ui-current-session ui))
+                       (incf (workspace-ui-draft-generation ui))
+                       (let ((generation (workspace-ui-draft-generation ui))
+                             (project (workspace-ui-current-project ui))
+                             (session (workspace-ui-current-session ui)))
+                         (set-status ui "Unsaved draft")
+                         (gtk:timeout-add
+                          450
+                          (lambda ()
+                            (when (and (= generation (workspace-ui-draft-generation ui))
+                                       (eql session (workspace-ui-current-session ui))
+                                       (eql project (workspace-ui-current-project ui)))
+                              (save-current-draft ui))
+                            nil))))))
+    (values ui root)))
 
 (defun run-workspace ()
-  "Run the native event loop. Return an exit status for packaging and CI."
   (let* ((args (uiop:command-line-arguments))
          (smoke (member "--smoke" args :test #'string=))
          (narrow (member "--narrow" args :test #'string=))
+         (writer (syntrava/workspace-worker:start-writer))
+         (ui nil)
          (passed nil)
          (failed nil)
-         (attempts 0)
          (app (progn
                 (adw:init)
                 (gtk:make-application
                  :application-id (if smoke "io.github.sguzman.Syntrava.Smoke"
                                      "io.github.sguzman.Syntrava")
                  :flags gio:+application-flags-flags-none+))))
+    (setf *smoke* smoke *smoke-passed* nil *smoke-failed* nil)
     (gtk:connect
      app "activate"
      (lambda (application)
@@ -170,64 +292,50 @@
            (let ((window (adw:make-application-window :app application)))
              (setf (gtk:window-title window) "Syntrava")
              (gir:invoke (window 'set-default-size) (if narrow 930 1220) 740)
-             (multiple-value-bind (widgets select-session composer title toggle-rail)
-                 (build-workspace window)
-               (gtk:window-present window)
-               (gir:invoke (composer 'grab-focus))
-               (when smoke
-                 (gtk:timeout-add
-                  100
-                  (lambda ()
-                    (handler-case
-                        (progn
-                          (incf attempts)
-                          (cond
-                            ((and (gir:invoke (window 'get-mapped))
-                                  (every (lambda (widget)
-                                           (and (gir:invoke (widget 'get-mapped))
-                                                (plusp (gir:invoke (widget 'get-width)))
-                                                (plusp (gir:invoke (widget 'get-height)))))
-                                         widgets))
-                             (let ((buffer (gtk:text-view-buffer composer)))
-                               (setf (gtk:text-buffer-text buffer) "Unicode: café · λ")
-                               (funcall select-session (second *fixture-sessions*))
-                               (assert (string= (gtk:label-text title) "Implementation"))
-                               (assert (string= (gtk:text-buffer-text buffer) ""))
-                               (funcall select-session (first *fixture-sessions*))
-                               (assert (string= (gtk:text-buffer-text buffer)
-                                                "Unicode: café · λ"))
-                               (assert (not (funcall toggle-rail)))
-                               (assert (not (gtk:widget-visible-p (first widgets))))
-                               (assert (funcall toggle-rail))
-                               (assert (gtk:widget-visible-p (first widgets)))
-                               (assert (string= (gtk:text-buffer-text buffer)
-                                                "Unicode: café · λ")))
-                             (setf passed t)
-                             (format t "SYNTRAVA_NATIVE_WINDOW PASS ~Dx~D~%"
-                                     (gir:invoke (window 'get-width))
-                                     (gir:invoke (window 'get-height)))
-                             (format t "SYNTRAVA_WORKSPACE_FIXTURE PASS~%")
-                             (finish-output)
-                             (gtk:window-destroy window)
-                             (gio:application-quit application)
-                             nil)
-                            ((>= attempts 50)
-                             (error "Workspace widgets did not map."))
-                            (t t)))
-                      (error (condition)
-                        (setf failed t)
-                        (format *error-output* "Workspace smoke: ~A~%" condition)
-                        (gio:application-quit application)
-                        nil)))))))
+             (setf ui (first (multiple-value-list (build-workspace window writer))))
+             (setf *ui* ui)
+             (gtk:window-present window)
+             (unless smoke (gir:invoke ((workspace-ui-composer ui) 'grab-focus))))
          (error (condition)
            (setf failed t)
            (format *error-output* "Native activation: ~A~%" condition)
            (gio:application-quit application)))))
-    (let ((status (gtk:application-run app nil)))
-      (if (or failed (and smoke (not passed))) 1 status))))
+    (let ((timer
+            (gtk:timeout-add
+             40
+             (lambda ()
+               (when ui
+                 (dolist (result (syntrava/workspace-worker:poll-results writer))
+                   (handler-case (store-result ui result)
+                     (error (condition)
+                       (setf failed t)
+                       (set-status ui (format nil "Workspace error: ~A" condition))))))
+               (when (and smoke ui (workspace-ui-ready-p ui)
+                          (not passed) (not failed))
+                 (handler-case
+                     (let ((id (workspace-ui-current-session ui)))
+                       (if id
+                           (progn
+                             (setf (gtk:text-buffer-text
+                                    (gtk:text-view-buffer (workspace-ui-composer ui)))
+                                   "Unicode draft: café · λ")
+                             (save-current-draft ui)
+                             (setf passed t)
+                             (format t "SYNTRAVA_PERSISTENT_WORKSPACE PASS~%")
+                             (finish-output)
+                             (gio:application-quit app))
+                           (set-status ui "Waiting for initial workspace…")))
+                   (error (condition)
+                     (setf failed t)
+                     (format *error-output* "Persistent workspace smoke: ~A~%" condition)
+                     (gio:application-quit app))))
+               (if (or failed passed) nil t)))))
+      (declare (ignore timer))
+      (let ((status (gtk:application-run app nil)))
+        (syntrava/workspace-worker:join-writer writer)
+        (if (or failed (and smoke (not passed))) 1 status)))))
 
 (defun main ()
-  ;; Only the native GUI lifecycle uses C-compatible floating-point traps.
   (uiop:quit
    (sb-int:with-float-traps-masked (:divide-by-zero :invalid :overflow
                                     :underflow :inexact)

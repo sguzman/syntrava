@@ -63,7 +63,8 @@
             --eval '(require :asdf)' \
             --eval '(asdf:load-asd (truename "syntrava.asd"))' \
             --eval '(asdf:test-system :syntrava/store)' \
-            --eval '(asdf:test-system :syntrava/workspace-worker)'
+            --eval '(asdf:test-system :syntrava/workspace-worker)' \
+            --eval '(asdf:load-system :syntrava)'
           touch "$out"
         '';
         gtk-binding = pkgs.runCommand "syntrava-gtk-binding-probe" {
