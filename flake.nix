@@ -6,6 +6,14 @@
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
       lisp = pkgs.sbcl.withPackages (ps: [ ps.fiveam ps.cffi ]);
+      # Evaluate the high-level binding separately from the working native pilot.
+      bindingLisp = pkgs.sbcl.withPackages (ps: [
+        ps.cl-gtk4
+      ] ++ pkgs.lib.optional (ps ? "cl-gtk4.adw") ps."cl-gtk4.adw");
+      bindingNative = with pkgs; [
+        gtk4 libadwaita glib gobject-introspection graphene pango
+        gdk-pixbuf cairo harfbuzz
+      ];
       native = with pkgs; [ gtk4 libadwaita glib sqlite ];
       tools = [ lisp pkgs.pkg-config pkgs.stdenv.cc pkgs.xorg-server pkgs.weston ];
       libraryPath = pkgs.lib.makeLibraryPath native;
@@ -42,6 +50,21 @@
       };
       checks.${system} = {
         release = package;
+        gtk-binding = pkgs.runCommand "syntrava-gtk-binding-probe" {
+          nativeBuildInputs = [ bindingLisp pkgs.gobject-introspection ];
+          buildInputs = bindingNative;
+          LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath bindingNative;
+        } ''
+          export HOME="$TMPDIR/home"
+          mkdir -p "$HOME"
+          sbcl --no-userinit --no-sysinit --non-interactive \
+            --eval '(require :asdf)' \
+            --eval '(sb-int:with-float-traps-masked (:divide-by-zero :invalid :overflow :underflow :inexact) (asdf:load-system :cl-gtk4) (asdf:load-system :cl-gtk4.adw))' \
+            --eval '(assert (find-package :gtk))' \
+            --eval '(assert (find-package :adw))' \
+            --eval '(format t "SYNTRAVA_GTK_BINDINGS PASS~%")'
+          touch "$out"
+        '';
         environment = pkgs.runCommand "syntrava-bootstrap-environment" {
           nativeBuildInputs = [ lisp pkgs.pkg-config ];
           buildInputs = native;

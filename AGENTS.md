@@ -19,4 +19,4 @@ The principal requested a bootstrap before application code. S0 permits document
 
 ## Reporting
 
-Use a compact progress table, exact commit/run links, verified vs pending status and a clear human-action indicator. No automatic continuation protocol is part of the application.
+Use a compact progress table, exact commit/run links, verified vs pending status and a clear human-action indicator. Every CI waiting report must include the direct link to the specific pending workflow run, not merely a commit or a previous run. No automatic continuation protocol is part of the application.
