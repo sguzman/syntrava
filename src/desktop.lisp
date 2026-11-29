@@ -7,7 +7,7 @@
 (defstruct workspace-ui
   writer rail-toggle rail body title subtitle reader composer status
   project-button session-button new-project new-session send
-  current-project current-session
+  current-project current-session projects sessions
   (pending (make-hash-table))
   (draft-generation 0)
   ready-p failed-p transition rendering-p)
@@ -155,6 +155,10 @@
          (session (getf snapshot :session))
          (sessions (getf snapshot :sessions))
          (draft (getf snapshot :draft)))
+    (setf (workspace-ui-projects ui) projects
+          (workspace-ui-sessions ui) sessions
+          (workspace-ui-current-project ui) project
+          (workspace-ui-current-session ui) session)
     (cond
       ((null projects)
        (set-status ui "Creating your local workspace")
@@ -177,8 +181,8 @@
              (workspace-ui-current-session ui) session)
        (let ((project-name (second (find project projects :key #'first)))
              (session-name (second (find session sessions :key #'first))))
-         (setf (gtk:button-label (workspace-ui-project-button ui)) project-name
-               (gtk:button-label (workspace-ui-session-button ui)) session-name
+         (setf (gtk:button-label (workspace-ui-project-button ui)) (format nil "~A  ↻" project-name)
+               (gtk:button-label (workspace-ui-session-button ui)) (format nil "~A  ↻" session-name)
                (gtk:label-text (workspace-ui-subtitle ui)) project-name
                (gtk:label-text (workspace-ui-title ui)) session-name
                (gtk:text-buffer-text (gtk:text-view-buffer (workspace-ui-reader ui)))
@@ -201,6 +205,20 @@
                   (gtk:text-buffer-text
                    (gtk:text-view-buffer (workspace-ui-composer ui))))
             action)))
+
+(defun next-id (rows current)
+  (let ((tail (member current rows :key #'first)))
+    (first (or (second tail) (first rows)))))
+
+(defun cycle-project (ui)
+  (let ((id (next-id (workspace-ui-projects ui) (workspace-ui-current-project ui))))
+    (when (and id (not (eql id (workspace-ui-current-project ui))))
+      (change-workspace ui :select-project (list id)))))
+
+(defun cycle-session (ui)
+  (let ((id (next-id (workspace-ui-sessions ui) (workspace-ui-current-session ui))))
+    (when (and id (not (eql id (workspace-ui-current-session ui))))
+      (change-workspace ui :select-session (list (workspace-ui-current-project ui) id)))))
 
 (defun build-workspace (window writer)
   (let* ((root (vertical 0))
@@ -289,13 +307,9 @@
                                            (list (workspace-ui-current-project ui) "New conversation"))
                          (set-status ui "Create a project first"))))
       (gtk:connect project-button "clicked"
-                   (lambda (widget)
-                     (declare (ignore widget))
-                     (change-workspace ui :snapshot nil)))
+                   (lambda (widget) (declare (ignore widget)) (cycle-project ui)))
       (gtk:connect session-button "clicked"
-                   (lambda (widget)
-                     (declare (ignore widget))
-                     (change-workspace ui :snapshot nil)))
+                   (lambda (widget) (declare (ignore widget)) (cycle-session ui)))
       (gtk:connect (gtk:text-view-buffer composer) "changed"
                    (lambda (buffer)
                      (declare (ignore buffer))
