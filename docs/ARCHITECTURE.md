@@ -62,4 +62,17 @@ At explicit Send capture model, instructions, behavior options, transcript cutof
 
 ## Decisions and open questions
 
-D01 Linux-first GTK4/Libadwaita; validate cl-gtk4 and native bindings in S1. D02 JSONL authority, SQLite derived indexes; validate library and crash durability S2. D03 single writer and explicit commands; no general event framework. D04 authorized adapter interface; provider selection and access remain separate decisions. D05 prefer native UI, not browser shell. D06 no automatic inference continuation. Unresolved: exact GTK binding closure, JSON/SQLite/HTTP libraries, attachment storage retention, import schema evolution and measured performance budgets. Decide these at their first relevant slice with a short ADR and test, not speculative dependency accumulation.
+D01 Linux-first GTK4/Libadwaita; validate cl-gtk4 and native bindings in S1. D02 JSONL authority, SQLite derived indexes; validate library and crash durability S2. D03 single writer and explicit commands; no general event framework. D04 authorized adapter interface; provider selection and access remain separate decisions. D05 prefer native UI, not browser shell. D06 no automatic inference continuation. These are the bootstrap defaults, not measured performance or proven integration compatibility. The remaining decisions are deliberately assigned to their first relevant phase:
+
+| Decision | Gate | Default / required evidence |
+|---|---|---|
+| GTK binding and native executable packaging | S1.1 | Prefer pinned cl-gtk4; verify binding closure and actual native launch; narrow CFFI fallback if needed. |
+| Small local workspace persistence | S1.3 | Versioned private local state behind a writer contract; explicit restart and failure tests. |
+| JSON codec, journal durability, SQLite adapter, import format | S2 | Golden UTF-8/JSON fixtures, crash tests, read-only import preview; index rebuild parity. |
+| Provider and HTTP/SSE libraries | S3 | Supported authorized adapter selected with operator; synthetic correlation and fault fixtures before live access. |
+| Attachment lifecycle and retention | S4 | Content-addressed private files, explicit size and retention choices, verified references and export. |
+| OpenViking service version and scope | S5 | Documented capabilities, disposable service and scoped read-back tests. |
+| Tool sandbox and coordination policies | S6/S7 | Explicit authority, denial/revocation/crash and integrated synthetic journey. |
+| Performance budgets | S1 baseline; refine S2/S8 | Measure real workload before imposing thresholds. |
+
+Record each selected implementation dependency and trade-off in a short ADR at its gate. Do not accumulate speculative libraries or frameworks in S0. No outstanding design choice blocks finishing bootstrap; none of these future choices is represented as verified.

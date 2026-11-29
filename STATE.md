@@ -1,6 +1,6 @@
 # State
 
-## S0 — architecture and environment bootstrap
+## S0 — architecture and environment bootstrap (complete)
 
 Principal decision 2026-11-29: independent Common Lisp implementation, preserve working product ideas and test lessons from Chatarium, plan unfinished OpenViking and agent coordination, clean native interface, no application code before bootstrap.
 
@@ -8,10 +8,15 @@ Principal decision 2026-11-29: independent Common Lisp implementation, preserve 
 - [x] Document migration dispositions, architecture, UX, integrations and development policy.
 - [x] Author Nix environment, exact reference lock, ASDF metadata and environment-only CI.
 - [x] Verified all 14 changed files by exact readback and initial environment CI.
-- [ ] Review open design decisions and obtain explicit approval before S1 application code.
+- [x] Review open design decisions; assign owners/gates and define the first implementation slice.
+- [x] Final repository audit: all 8 local documentation links resolve, exact reference lock matches, no application source files, metadata-only ASDF system.
 
 Sources: Chatarium main ccc6ea0b6e92a888f12e164e16dbbe2968f98e6f; Common Lisp philosophy main 61b10954f988b567a768e6d6fe2dfdc6be82144b. Source claims are evidence about the old project, not proof of Syntrava parity.
 
 Reference philosophy CI run 46288793423 failed with duplicate dynamic x86_64-linux attribute definition; its GTK smoke and package verification did not run. Syntrava uses a grouped check attribute and the exact same lock. [Bootstrap checks](https://github.com/sguzman/syntrava/actions/runs/46293206001) passed at d1a823bb0c56aa08f5d73340ca9fa1250bb06c51: flake check, clean SBCL ASDF/FiveAM/CFFI loading and metadata, development shell, native pkg-config dependencies and unchanged lock. Runner logs confirm SBCL 2.6.4, GTK4 4.22.5, Libadwaita 1.9.4, GLib 2.88.3 and SQLite 3.53.3. GTK libraries were substituted from cache.nixos.org. GTK binding/runtime and Wayland QA are not established; S1 must test them. No application source, executable, migration of private data or live integration exists.
 
-Next: S0 review of planning decisions and explicit principal approval before S1. No application development authorized yet.
+Final review: [second bootstrap CI](https://github.com/sguzman/syntrava/actions/runs/46293306672) passed at 3c6df97cb550f5021441040286f446ac40467e04. Planning and environment bootstrap accepted; S0 is complete. GTK bindings/rendering, package executable, persistence crash behavior and live integration remain future gates, not bootstrap failures.
+
+## S1 — ready, awaiting implementation authorization
+
+The bounded implementation sequence is in [roadmap](docs/ROADMAP.md#s1-handoff). No application code has been written. Await explicit approval to begin S1; do not automatically start it from a bootstrap completion request.
