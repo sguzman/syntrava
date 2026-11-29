@@ -136,7 +136,7 @@
        (submit ui :create-project (list "My workspace") :create-project))
       ((and project (null session))
        (setf (workspace-ui-current-project ui) project)
-       (setf (gtk:label-text (workspace-ui-project-button ui))
+       (setf (gtk:button-label (workspace-ui-project-button ui))
              (second (find project projects :key #'first)))
        (setf (gtk:label-text (workspace-ui-subtitle ui))
              (format nil "~A · No conversations"
@@ -152,8 +152,8 @@
              (workspace-ui-current-session ui) session)
        (let ((project-name (second (find project projects :key #'first)))
              (session-name (second (find session sessions :key #'first))))
-         (setf (gtk:label-text (workspace-ui-project-button ui)) project-name
-               (gtk:label-text (workspace-ui-session-button ui)) session-name
+         (setf (gtk:button-label (workspace-ui-project-button ui)) project-name
+               (gtk:button-label (workspace-ui-session-button ui)) session-name
                (gtk:label-text (workspace-ui-subtitle ui)) project-name
                (gtk:label-text (workspace-ui-title ui)) session-name
                (gtk:text-buffer-text (gtk:text-view-buffer (workspace-ui-reader ui)))
@@ -229,14 +229,14 @@
     (dolist (entry (list (cons reader '(16 16 16 16))
                          (cons composer '(10 10 12 12))))
       (destructuring-bind (top bottom left right) (cdr entry)
-        (gir:invoke (car entry) 'set-top-margin top)
-        (gir:invoke (car entry) 'set-bottom-margin bottom)
-        (gir:invoke (car entry) 'set-left-margin left)
-        (gir:invoke (car entry) 'set-right-margin right)))
+        (gir:invoke ((car entry) 'set-top-margin) top)
+        (gir:invoke ((car entry) 'set-bottom-margin) bottom)
+        (gir:invoke ((car entry) 'set-left-margin) left)
+        (gir:invoke ((car entry) 'set-right-margin) right)))
     (let ((reader-scroll (scroll reader))
           (composer-scroll (scroll composer))
           (footer (horizontal)))
-      (gir:invoke composer-scroll 'set-min-content-height 90)
+      (gir:invoke (composer-scroll 'set-min-content-height) 90)
       (setf (gtk:widget-vexpand-p composer-scroll) nil)
       (append-widgets footer status send)
       (append-widgets rail (label "PROJECTS" "caption") project-button new-project
@@ -289,7 +289,7 @@
                                        (eql project (workspace-ui-current-project ui)))
                               (save-current-draft ui))
                             nil))))))
-    (values ui root)))
+    (values ui root))))
 
 (defun run-workspace ()
   (let* ((args (uiop:command-line-arguments))
