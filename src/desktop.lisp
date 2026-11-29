@@ -10,7 +10,7 @@
   current-project current-session
   (pending (make-hash-table))
   (draft-generation 0)
-  ready-p failed-p)
+  ready-p failed-p transition rendering-p)
 
 (defvar *ui* nil)
 (defvar *smoke* nil)
@@ -60,6 +60,21 @@
       (set-status ui "Storage error · change not confirmed")
       nil)))
 
+(defun set-transition (ui value)
+  (setf (workspace-ui-transition ui) value)
+  (dolist (widget (list (workspace-ui-composer ui) (workspace-ui-new-project ui)
+                        (workspace-ui-new-session ui) (workspace-ui-project-button ui)
+                        (workspace-ui-session-button ui)))
+    (setf (gtk:widget-sensitive-p widget) (not value))))
+
+(defun change-workspace (ui command args)
+  (when (and (workspace-ui-ready-p ui) (not (workspace-ui-transition ui)))
+    (set-transition ui (cons command args))
+    (unless (if (workspace-ui-current-session ui)
+                (save-current-draft ui :before-switch)
+                (submit ui command args command))
+      (set-transition ui nil))))
+
 (defun request-snapshot (ui)
   (submit ui :snapshot nil :snapshot))
 
@@ -79,12 +94,18 @@
       (t
        (let ((action (gethash id (workspace-ui-pending ui))))
          (remhash id (workspace-ui-pending ui))
+         (unless (eq status :ok)
+           (when (workspace-ui-transition ui) (set-transition ui nil)))
          (case status
            (:ok
             (case action
               (:snapshot
                (let ((snapshot (first (syntrava/workspace-worker:result-values result))))
-                 (render-snapshot ui snapshot)))
+                 (unwind-protect
+                      (progn (setf (workspace-ui-rendering-p ui) t)
+                             (render-snapshot ui snapshot))
+                   (setf (workspace-ui-rendering-p ui) nil)
+                   (set-transition ui nil))))
               (:create-project
                (let ((project (first (syntrava/workspace-worker:result-values result))))
                  (set-status ui "Project created · creating its first conversation")
@@ -98,6 +119,10 @@
               (:select-session
                (set-status ui "Conversation selected · loading")
                (request-snapshot ui))
+              (:before-switch
+               (let ((change (workspace-ui-transition ui)))
+                 (unless (and change (submit ui (car change) (cdr change) (car change)))
+                   (set-transition ui nil))))
               (:save-draft
                (set-status ui "Saved locally"))
               (:smoke-save
@@ -255,27 +280,27 @@
       (gtk:connect new-project "clicked"
                    (lambda (widget)
                      (declare (ignore widget))
-                     (submit ui :create-project (list "New project") :create-project)))
+                     (change-workspace ui :create-project (list "New project"))))
       (gtk:connect new-session "clicked"
                    (lambda (widget)
                      (declare (ignore widget))
                      (if (workspace-ui-current-project ui)
-                         (submit ui :create-session
-                                 (list (workspace-ui-current-project ui) "New conversation")
-                                 :create-session)
+                         (change-workspace ui :create-session
+                                           (list (workspace-ui-current-project ui) "New conversation"))
                          (set-status ui "Create a project first"))))
       (gtk:connect project-button "clicked"
                    (lambda (widget)
                      (declare (ignore widget))
-                     (request-snapshot ui)))
+                     (change-workspace ui :snapshot nil)))
       (gtk:connect session-button "clicked"
                    (lambda (widget)
                      (declare (ignore widget))
-                     (request-snapshot ui)))
+                     (change-workspace ui :snapshot nil)))
       (gtk:connect (gtk:text-view-buffer composer) "changed"
                    (lambda (buffer)
                      (declare (ignore buffer))
                      (when (and (workspace-ui-ready-p ui)
+                                (not (workspace-ui-rendering-p ui))
                                 (workspace-ui-current-session ui))
                        (incf (workspace-ui-draft-generation ui))
                        (let ((generation (workspace-ui-draft-generation ui))
@@ -285,7 +310,8 @@
                          (gtk:timeout-add
                           450
                           (lambda ()
-                            (when (and (= generation (workspace-ui-draft-generation ui))
+                            (when (and (not (workspace-ui-transition ui))
+                                       (= generation (workspace-ui-draft-generation ui))
                                        (eql session (workspace-ui-current-session ui))
                                        (eql project (workspace-ui-current-project ui)))
                               (save-current-draft ui))
