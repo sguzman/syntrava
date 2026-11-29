@@ -16,6 +16,9 @@
 (defvar *smoke* nil)
 (defvar *smoke-passed* nil)
 (defvar *smoke-failed* nil)
+(defvar *smoke-stage* nil)
+(defvar *application* nil)
+(defparameter *smoke-draft* "Persistent Unicode draft: café · λ")
 
 (defun vertical (&optional (spacing 8))
   (gtk:make-box :orientation gtk:+orientation-vertical+ :spacing spacing))
@@ -97,6 +100,24 @@
                (request-snapshot ui))
               (:save-draft
                (set-status ui "Saved locally"))
+              (:smoke-save
+               (setf *smoke-stage* :awaiting-read-back)
+               (submit ui :load-draft
+                       (list (workspace-ui-current-project ui)
+                             (workspace-ui-current-session ui))
+                       :smoke-load))
+              (:smoke-load
+               (if (string= *smoke-draft*
+                            (first (syntrava/workspace-worker:result-values result)))
+                   (progn
+                     (setf *smoke-stage* :complete *smoke-passed* t)
+                     (format t "SYNTRAVA_PERSISTENT_WORKSPACE PASS~%")
+                     (finish-output)
+                     (gio:application-quit *application*))
+                   (progn
+                     (setf *smoke-stage* :failed *smoke-failed* t)
+                     (format *error-output* "Persisted draft read-back mismatch.~%")
+                     (gio:application-quit *application*))))
               (:load-draft
                (set-status ui "Draft loaded"))))
            (:rejected (set-status ui "Change rejected · workspace identity mismatch"))
@@ -145,7 +166,7 @@
                   (gtk:text-view-buffer (workspace-ui-composer ui))) (or draft "")))
          (set-status ui "Workspace loaded · draft restored"))))))
 
-(defun save-current-draft (ui)
+(defun save-current-draft (ui &optional (action :save-draft))
   (when (and (workspace-ui-ready-p ui)
              (workspace-ui-current-project ui)
              (workspace-ui-current-session ui))
@@ -154,7 +175,7 @@
                   (workspace-ui-current-session ui)
                   (gtk:text-buffer-text
                    (gtk:text-view-buffer (workspace-ui-composer ui))))
-            :save-draft)))
+            action)))
 
 (defun build-workspace (window writer)
   (let* ((root (vertical 0))
@@ -284,7 +305,8 @@
                  :application-id (if smoke "io.github.sguzman.Syntrava.Smoke"
                                      "io.github.sguzman.Syntrava")
                  :flags gio:+application-flags-flags-none+))))
-    (setf *smoke* smoke *smoke-passed* nil *smoke-failed* nil)
+    (setf *smoke* smoke *smoke-passed* nil *smoke-failed* nil
+          *smoke-stage* :waiting-workspace *application* app)
     (gtk:connect
      app "activate"
      (lambda (application)
@@ -311,29 +333,26 @@
                        (setf failed t)
                        (set-status ui (format nil "Workspace error: ~A" condition))))))
                (when (and smoke ui (workspace-ui-ready-p ui)
-                          (not passed) (not failed))
+                          (eq *smoke-stage* :waiting-workspace)
+                          (not failed))
                  (handler-case
-                     (let ((id (workspace-ui-current-session ui)))
-                       (if id
-                           (progn
-                             (setf (gtk:text-buffer-text
-                                    (gtk:text-view-buffer (workspace-ui-composer ui)))
-                                   "Unicode draft: café · λ")
-                             (save-current-draft ui)
-                             (setf passed t)
-                             (format t "SYNTRAVA_PERSISTENT_WORKSPACE PASS~%")
-                             (finish-output)
-                             (gio:application-quit app))
-                           (set-status ui "Waiting for initial workspace…")))
+                     (if (workspace-ui-current-session ui)
+                         (progn
+                           (setf (gtk:text-buffer-text
+                                  (gtk:text-view-buffer (workspace-ui-composer ui)))
+                                 *smoke-draft*)
+                           (save-current-draft ui :smoke-save)
+                           (setf *smoke-stage* :awaiting-save))
+                         (set-status ui "Waiting for initial workspace…"))
                    (error (condition)
-                     (setf failed t)
+                     (setf failed t *smoke-failed* t)
                      (format *error-output* "Persistent workspace smoke: ~A~%" condition)
                      (gio:application-quit app))))
-               (if (or failed passed) nil t)))))
+               (if (or failed *smoke-passed*) nil t)))))
       (declare (ignore timer))
       (let ((status (gtk:application-run app nil)))
         (syntrava/workspace-worker:join-writer writer)
-        (if (or failed (and smoke (not passed))) 1 status)))))
+        (if (or failed (and smoke (not *smoke-passed*))) 1 status)))))
 
 (defun main ()
   (uiop:quit
