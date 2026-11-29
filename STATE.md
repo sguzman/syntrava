@@ -7,11 +7,11 @@ Principal decision 2026-11-29: independent Common Lisp implementation, preserve 
 - [x] Establish independent product scope and phase gates.
 - [x] Document migration dispositions, architecture, UX, integrations and development policy.
 - [x] Author Nix environment, exact reference lock, ASDF metadata and environment-only CI.
-- [ ] Verify committed tree and initial environment CI; record exact run and results.
+- [x] Verified all 14 changed files by exact readback and initial environment CI.
 - [ ] Review open design decisions and obtain explicit approval before S1 application code.
 
 Sources: Chatarium main ccc6ea0b6e92a888f12e164e16dbbe2968f98e6f; Common Lisp philosophy main 61b10954f988b567a768e6d6fe2dfdc6be82144b. Source claims are evidence about the old project, not proof of Syntrava parity.
 
-Reference philosophy CI run 46288793423 failed with duplicate dynamic x86_64-linux attribute definition; its GTK smoke and package verification did not run. Syntrava uses a grouped check attribute and the exact same lock, but its own checks are not yet verified. No application source, executable, migration of private data or live integration exists.
+Reference philosophy CI run 46288793423 failed with duplicate dynamic x86_64-linux attribute definition; its GTK smoke and package verification did not run. Syntrava uses a grouped check attribute and the exact same lock. [Bootstrap checks](https://github.com/sguzman/syntrava/actions/runs/46293206001) passed at d1a823bb0c56aa08f5d73340ca9fa1250bb06c51: flake check, clean SBCL ASDF/FiveAM/CFFI loading and metadata, development shell, native pkg-config dependencies and unchanged lock. Runner logs confirm SBCL 2.6.4, GTK4 4.22.5, Libadwaita 1.9.4, GLib 2.88.3 and SQLite 3.53.3. GTK libraries were substituted from cache.nixos.org. GTK binding/runtime and Wayland QA are not established; S1 must test them. No application source, executable, migration of private data or live integration exists.
 
-Next: check initial CI, repair environment-only failures and finish S0 acceptance review. Do not start S1 before approval.
+Next: S0 review of planning decisions and explicit principal approval before S1. No application development authorized yet.
