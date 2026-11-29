@@ -22,7 +22,7 @@
   (let ((widget (gtk:make-label :str text)))
     (setf (gtk:label-xalign widget) 0.0
           (gtk:label-wrap-p widget) t
-          (gtk:label-selectable-p widget) t)
+          (gtk:label-selectable-p widget) nil)
     (when class (gtk:widget-add-css-class widget class))
     widget))
 
@@ -45,6 +45,7 @@
   "Build native widgets. Fixture selection is local and cannot dispatch."
   (let* ((root (vertical 0))
          (header (adw:make-header-bar))
+         (rail-toggle (gtk:make-button :label "Hide conversations"))
          (split (gtk:make-paned :orientation gtk:+orientation-horizontal+))
          (rail (vertical 10))
          (body (vertical 12))
@@ -74,6 +75,8 @@
           (gtk:text-view-wrap-mode reader) gtk:+wrap-mode-word-char+
           (gtk:text-view-wrap-mode composer) gtk:+wrap-mode-word-char+
           (gtk:widget-sensitive-p send) nil)
+    (adw:header-bar-pack-start header rail-toggle)
+    (gtk:widget-add-css-class rail-toggle "flat")
     (gtk:widget-add-css-class rail "sidebar")
     (gtk:widget-add-css-class send "suggested-action")
     (gir:invoke (reader 'set-top-margin) 16)
@@ -96,7 +99,13 @@
                       reader-scroll
                       (label "Draft · kept in memory for this preview" "heading")
                       composer-scroll footer))
-    (labels ((select-session (session)
+    (labels ((toggle-rail ()
+               (let ((show (not (gtk:widget-visible-p rail))))
+                 (setf (gtk:widget-visible-p rail) show
+                       (gtk:button-label rail-toggle)
+                       (if show "Hide conversations" "Show conversations"))
+                 show))
+             (select-session (session)
                (when current
                  (setf (gethash (first current) drafts)
                        (gtk:text-buffer-text (gtk:text-view-buffer composer))))
@@ -108,8 +117,16 @@
                      (gethash (first session) drafts ""))
                (dolist (entry session-buttons)
                  (if (eq (car entry) session)
-                     (gtk:widget-add-css-class (cdr entry) "suggested-action")
-                     (gtk:widget-remove-css-class (cdr entry) "suggested-action")))))
+                     (progn
+                       (gtk:widget-remove-css-class (cdr entry) "flat")
+                       (gtk:widget-add-css-class (cdr entry) "suggested-action"))
+                     (progn
+                       (gtk:widget-remove-css-class (cdr entry) "suggested-action")
+                       (gtk:widget-add-css-class (cdr entry) "flat"))))))
+      (gtk:connect rail-toggle "clicked"
+                   (lambda (widget)
+                     (declare (ignore widget))
+                     (toggle-rail)))
       (append-widgets rail (label "PROJECTS" "caption")
                       (label "Demo project" "title-3")
                       (label "CONVERSATIONS" "caption"))
@@ -129,7 +146,8 @@
       (values (list rail reader composer send)
               #'select-session
               composer
-              title))))
+              title
+              #'toggle-rail))))
 
 (defun run-workspace ()
   "Run the native event loop. Return an exit status for packaging and CI."
@@ -152,9 +170,10 @@
            (let ((window (adw:make-application-window :app application)))
              (setf (gtk:window-title window) "Syntrava")
              (gir:invoke (window 'set-default-size) (if narrow 930 1220) 740)
-             (multiple-value-bind (widgets select-session composer title)
+             (multiple-value-bind (widgets select-session composer title toggle-rail)
                  (build-workspace window)
                (gtk:window-present window)
+               (gir:invoke (composer 'grab-focus))
                (when smoke
                  (gtk:timeout-add
                   100
@@ -175,6 +194,12 @@
                                (assert (string= (gtk:label-text title) "Implementation"))
                                (assert (string= (gtk:text-buffer-text buffer) ""))
                                (funcall select-session (first *fixture-sessions*))
+                               (assert (string= (gtk:text-buffer-text buffer)
+                                                "Unicode: café · λ"))
+                               (assert (not (funcall toggle-rail)))
+                               (assert (not (gtk:widget-visible-p (first widgets))))
+                               (assert (funcall toggle-rail))
+                               (assert (gtk:widget-visible-p (first widgets)))
                                (assert (string= (gtk:text-buffer-text buffer)
                                                 "Unicode: café · λ")))
                              (setf passed t)
