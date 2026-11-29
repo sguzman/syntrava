@@ -40,6 +40,12 @@
                (is (eq :ready (result-status (first (await-results writer 1)))))
                (setf project (command writer :create-project "Workspace")
                      session (command writer :create-session project "Chat"))
+               (let ((second-session (command writer :create-session project "Another chat")))
+                 (is (/= session second-session))
+                 (is (= second-session
+                        (getf (command writer :snapshot) :session)))
+                 ;; Keep the first conversation as the selected restart target.
+                 (command writer :select-session project session))
                (let* ((text (copy-seq "café · λ "))
                       (id (submit-command writer :save-draft project session text))
                       (next (submit-command writer :select-session project session)))

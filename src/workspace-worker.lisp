@@ -77,7 +77,10 @@ Reject symlink, wrong owner and group/other access at the application boundary."
   (ecase command
     (:snapshot (snapshot db))
     (:create-project (apply #'syntrava/store:create-project db args))
-    (:create-session (apply #'syntrava/store:create-session db args))
+    (:create-session
+     (let ((session (apply #'syntrava/store:create-session db args)))
+       (syntrava/store:select-session db (first args) session)
+       session))
     (:rename-project (apply #'syntrava/store:rename-project db args))
     (:rename-session (apply #'syntrava/store:rename-session db args))
     (:select-project (apply #'syntrava/store:select-project db args))
