@@ -16,7 +16,7 @@
         gdk-pixbuf cairo harfbuzz
       ];
       native = bindingNative ++ [ pkgs.sqlite ];
-      tools = [ lisp pkgs.pkg-config pkgs.stdenv.cc pkgs.xorg-server pkgs.weston ];
+      tools = [ lisp pkgs.pkg-config pkgs.stdenv.cc pkgs.xorg-server pkgs.weston pkgs.xdotool pkgs.imagemagick ];
       libraryPath = pkgs.lib.makeLibraryPath native;
       package = pkgs.stdenvNoCC.mkDerivation {
         pname = "syntrava";

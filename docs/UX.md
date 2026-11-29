@@ -38,3 +38,7 @@ Restrained charcoal/dark default with muted orange accent (proposed, not mandate
 ## QA gate
 
 S1 requires actual GTK screenshots normal/narrow, keyboard and input tests (including IME/Unicode), draft persistence and crash-safe local launch. Later phases add screenshot evidence for overview and dialogs, long transcript/large archive profiling, accessibility/contrast checks, error states, light theme and Wayland dogfood. Screenshots contain only disposable fixtures. Batch visual decisions for principal review; do not silently call a mockup accepted.
+
+### Native screenshot evidence
+
+The S1.2 fixture runtime passed normal and narrow X11 and headless Wayland mapping and draft isolation in [CI 46297066531](https://github.com/sguzman/syntrava/actions/runs/46297066531). The screenshot harness launches the installed package on a newly allocated Xvfb display with disposable XDG directories, waits for the real named window, and captures it at normal and narrow widths. The CI artifact is `native-workspace-screenshots`. Geometry and color-count guards are smoke checks only, not proof of design quality, focus, accessibility or absence of clipping. Inspect the actual images before visual acceptance. Host Wayland/IME remains separate.

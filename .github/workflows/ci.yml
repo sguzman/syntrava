@@ -64,5 +64,15 @@ jobs:
             grep -q "SYNTRAVA_NATIVE_WINDOW PASS" native-wayland-smoke.log
             grep -q "SYNTRAVA_WORKSPACE_FIXTURE PASS" native-wayland-smoke.log
           '
+      - name: Capture installed native workspace screenshots
+        run: nix develop --no-update-lock-file -c bash scripts/capture-workspace.sh qa-screenshots
+      - name: Upload native workspace evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-workspace-screenshots
+          path: qa-screenshots/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Lock unchanged
         run: git diff --exit-code -- flake.lock

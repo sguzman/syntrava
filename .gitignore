@@ -26,3 +26,6 @@
 /.env.*
 *.sqlite-wal
 *.sqlite-shm
+
+# Disposable visual QA output
+/qa-screenshots/

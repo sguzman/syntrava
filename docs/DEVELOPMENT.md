@@ -21,3 +21,7 @@ Interactive loop: load system in local REPL, edit/evaluate definition, inspect s
 ## Privacy and release
 
 Private local state under XDG_STATE_HOME/syntrava; configs under XDG_CONFIG_HOME/syntrava; cache under XDG_CACHE_HOME/syntrava. Use disposable synthetic fixtures, no real creds or transcripts in repo. No app data migration until explicit preview/approval. S0 is complete; S1 is authorized. Keep implementation within the active slice.
+
+## Native visual evidence
+
+Run `nix develop -c bash scripts/capture-workspace.sh qa-screenshots` to capture the installed fixture on an isolated Xvfb display; no existing user window or XDG data is accessed. The script builds the pinned package, checks screenshot dimensions and nonblank color count, and terminates only its own fixture processes. CI uploads PNGs and logs as `native-workspace-screenshots`. No screenshot is committed automatically. Review actual rendering, not just a passing guard.
