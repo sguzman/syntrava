@@ -15,3 +15,14 @@
 *.sx32fsl
 *.wx64fsl
 *.wx32fsl
+
+# Local development and private state
+/result
+/result-*
+/.direnv/
+/.cache/
+/.syntrava/
+/.env
+/.env.*
+*.sqlite-wal
+*.sqlite-shm

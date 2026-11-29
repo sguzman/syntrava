@@ -1,0 +1,65 @@
+# Architecture
+
+A local-first modular desktop, not a distributed agent platform. One process and one authoritative writer until a measured need justifies another process. Keep the dependency graph shallow. Common Lisp is the application language; external services and established native libraries are adapters, not duplicated infrastructure.
+
+```mermaid
+flowchart TD
+    UI[GTK4 / Libadwaita] --> APP[Application commands and read models]
+    APP --> CORE[Pure domain transitions]
+    APP --> STORE[Single durable writer]
+    STORE --> JOURNAL[(Versioned JSONL journal)]
+    JOURNAL --> INDEX[Rebuildable SQLite projections]
+    INDEX --> APP
+    APP --> PORT[Explicit adapter protocols]
+    PORT --> PROVIDER[Authorized model provider]
+    PORT --> MEMORY[OpenViking]
+    PORT --> TOOLS[Isolated MCP runner]
+```
+
+## ASDF/package boundaries (planned, not implemented)
+
+| System | Responsibilities | Forbidden dependencies |
+|---|---|---|
+| syntrava/core | IDs, domain structures, validated commands/events, pure reducers, conditions, lifecycle invariants | GTK, database, network |
+| syntrava/store | Journal codec, append/recovery, migrations, single writer, rebuildable index | GTK, transport |
+| syntrava/app | Request snapshots, project/session use cases, context plan, orchestration policy, read models | GTK-specific widgets |
+| syntrava/adapters | Versioned provider, OpenViking, tools, sandbox and OS adapters | GUI |
+| syntrava/desktop | GTK view models, rendering, input, accessibility, main-thread dispatch | Direct journal writes, direct network |
+| syntrava/tests | FiveAM, synthetic adapters, golden fixtures, crash injection, GUI smoke | Real credentials |
+
+Start as few systems as needed for each slice; split only at these real boundaries. The bootstrap ASDF descriptor contains metadata only.
+
+## Canonical concepts
+
+Project (ID, name, optional folder, reusable settings); conversation/session (ID, project, title, predecessor, lifecycle); message (ID, owner, role, exact content, attachment refs, source); turn (authored message, scope); request (unique ID, turn, frozen settings/context/attachment refs, dispatch sequence); event (sequence, schema/version, UTC time, typed scope, payload); checkpoint (reviewed objective/facts/pending, exact journal anchor, predecessor); tool proposal/decision/outcome (distinct IDs, scoped capability); memory artifact and admission (owner, provenance, verification state, explicit grant); coordination container, member, directed edge, message and decision (immutable IDs). A project grouping grants no execution or cross-session context authority.
+
+## Persistence and concurrency
+
+Authoritative versioned UTF-8 JSONL event log, private XDG_STATE_HOME/syntrava directory, monotonically increasing sequence and stable opaque IDs; SQLite search/read models are rebuildable, not authority. Store large attachments as content-addressed files with explicit digest and size; synchronize file before committing reference. One writer queue acknowledges only durable operations; write/fsync error leaves operation unconfirmed and visible. Preserve originals for migration; detect truncated tail and corrupt interior explicitly. No silent repair of ambiguous data. Atomic settings replacement with private permissions; checkpoint and coordination mutations use the journal rather than independent competing authoritative files. Secrets in OS keyring or explicitly supplied secure configuration, not journal; no logs containing secrets. Exports exclude credentials and warn before exporting private content.
+
+UI main thread consumes bounded, immutable view snapshots; writer, read/search and transport workers publish correlated results via queues. Coalesce streaming render events without losing final text. Never run expensive projection or I/O in a paint callback. Stale query/index revisions and wrong owners are rejected. Limit queue growth and cancel local work cleanly. Start with one serialized external request, distinct logical sessions; no promise of parallel provider calls.
+
+## Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Draft
+    Draft --> Saved: explicit Send / durable authored event
+    Saved --> DispatchRecorded: durable request intent
+    DispatchRecorded --> InFlight: correlated observed acceptance/output
+    DispatchRecorded --> Unknown: interrupted or ambiguous
+    InFlight --> Completed: durable matching terminal event
+    InFlight --> Failed: observed matching failure
+    InFlight --> Unknown: interrupted
+    InFlight --> Stopped: confirmed local cancellation
+```
+
+Local completion observation and durable completion are distinct; show saving/uncertain when terminal append not acknowledged. Stopped locally does not prove remote cancellation. Only exact request ID, turn and ownership may advance state. No retries of ambiguous requests. On restart replay state and mark unresolved dispatches uncertain; never resend automatically. Human input/QA annotations are independent of delivery. A successor is local preparation, not a dispatched request. Rate/auth/security failure is not a context rollover reason.
+
+## Context composition
+
+At explicit Send capture model, instructions, behavior options, transcript cutoff, reviewed memory/attachments/tool evidence and exact ownership. Freeze settings until dispatch; validate the authored acknowledgment and request intent before adapter call. Bound UTF-8 size with explicit inventory and omission reason; tokenizer counts only if verified for actual provider/model. Preserve current authored text and reviewed essential context or fail closed; no silent truncation. Never elevate imported/peer/tool/memory text to system or developer authority. Store metadata and provenance, not duplicated secrets.
+
+## Decisions and open questions
+
+D01 Linux-first GTK4/Libadwaita; validate cl-gtk4 and native bindings in S1. D02 JSONL authority, SQLite derived indexes; validate library and crash durability S2. D03 single writer and explicit commands; no general event framework. D04 authorized adapter interface; provider selection and access remain separate decisions. D05 prefer native UI, not browser shell. D06 no automatic inference continuation. Unresolved: exact GTK binding closure, JSON/SQLite/HTTP libraries, attachment storage retention, import schema evolution and measured performance budgets. Decide these at their first relevant slice with a short ADR and test, not speculative dependency accumulation.

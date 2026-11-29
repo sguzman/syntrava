@@ -1,0 +1,25 @@
+name: Bootstrap checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: syntrava-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  environment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Check pinned toolchain and metadata
+        run: time nix flake check --no-update-lock-file -L
+      - name: Verify development shell
+        run: |
+          nix develop --no-update-lock-file -c sbcl --version
+          nix develop --no-update-lock-file -c pkg-config --modversion gtk4 libadwaita-1 glib-2.0 sqlite3
+      - name: Lock unchanged
+        run: git diff --exit-code -- flake.lock

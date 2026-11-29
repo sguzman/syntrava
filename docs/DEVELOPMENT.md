@@ -1,0 +1,23 @@
+# Development
+
+Reference: [Common Lisp Software Philosophy at 61b1095](https://github.com/sguzman/common-lisp-software-philosophy/tree/61b10954f988b567a768e6d6fe2dfdc6be82144b). Follow its library/dependency policy, not its example application. Reuse the exact nixpkgs lock (nixos-26.05, 0dc498bfe49baeb18b0f9891e800b53bb2603193) from that reference for cache compatibility; actual substitution is not guaranteed. Its initial CI failed before building due to duplicate dynamic attributes; Syntrava uses grouped checks and independently verifies them.
+
+## Bootstrap commands
+
+```sh
+nix develop
+nom develop -c sbcl
+nix flake check --no-update-lock-file -L
+```
+
+The shell supplies SBCL with FiveAM and CFFI, GTK4/Libadwaita/GLib, pkg-config, native compiler, SQLite, Xvfb. ASDF is bundled with SBCL. The metadata-only syntrava.asd declares no application components. There is intentionally no nix run target or release binary until S1. CI checks toolchain, ASDF and native dependency resolution; it does not claim application tests or GTK runtime smoke.
+
+## Implementation standard
+
+Use SBCL native compilation, ASDF systems, UIOP, FiveAM, CFFI, GTK4/Libadwaita, Pango. Neovim + Vlime/Swank (local-only) is the preferred interactive editor path; SLY/Slynk is an alternative protocol. Validate pinned editor/REPL tooling before claiming support. Prefer standard CL and small packages, Bordeaux Threads if needed; use SBCL threads carefully. Candidates: cl-gtk4, Yason/Jonathan, cl-sqlite, Dexador, Babel, local-time, Ironclad. Select exactly one per responsibility in the relevant phase and validate license/API/closure. No implicit global Quicklisp. Nixpkgs first, pinned source derivation second; ocicl or Qlot only for exploration and exact pins if missing; no dual resolver or network fetch during sandboxed builds. Bind native libraries via explicit store paths. Keep FASLs in local ignored cache; no incompatible architecture/compiler cache reuse.
+
+Interactive loop: load system in local REPL, edit/evaluate definition, inspect state, run targeted FiveAM; fresh SBCL --no-userinit --no-sysinit and ASDF test-system for CI. No mutable image state assumed by releases. Add package build and installed executable smoke when application exists; later Xvfb GUI test and actual Wayland QA. Compiler warnings treated explicitly, no blanket suppression. Keep lock unchanged in CI; prefer nom for local progress. Linux x86_64 first; other platforms separate validation.
+
+## Privacy and release
+
+Private local state under XDG_STATE_HOME/syntrava; configs under XDG_CONFIG_HOME/syntrava; cache under XDG_CACHE_HOME/syntrava. Use disposable synthetic fixtures, no real creds or transcripts in repo. No app data migration until explicit preview/approval. No application code in S0.
