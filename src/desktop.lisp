@@ -217,6 +217,7 @@
           (gtk:text-view-wrap-mode reader) gtk:+wrap-mode-word-char+
           (gtk:text-view-wrap-mode composer) gtk:+wrap-mode-word-char+
           (gtk:widget-sensitive-p send) nil)
+    (append-widgets root header split)
     (adw:header-bar-pack-start header rail-toggle)
     (gtk:widget-add-css-class rail-toggle "flat")
     (gtk:widget-add-css-class rail "sidebar")
@@ -297,7 +298,6 @@
          (narrow (member "--narrow" args :test #'string=))
          (writer (syntrava/workspace-worker:start-writer))
          (ui nil)
-         (passed nil)
          (failed nil)
          (app (progn
                 (adw:init)

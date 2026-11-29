@@ -46,6 +46,7 @@ capture() {
   magick import -window "$wid" "$out/$name.png"
   local actual_width actual_height colors
   read -r actual_width actual_height colors < <(magick identify -format '%w %h %k\n' "$out/$name.png")
+  printf 'Captured %s: %sx%s colors=%s\n' "$name" "$actual_width" "$actual_height" "$colors"
   [[ "$actual_width" -ge "$((width - 32))" && "$actual_width" -le "$((width + 32))" ]]
   [[ "$actual_height" -ge 680 && "$actual_height" -le 800 && "$colors" -gt 20 ]]
   printf 'SYNTRAVA_SCREENSHOT PASS %s %sx%s colors=%s\n' "$name" "$actual_width" "$actual_height" "$colors"
