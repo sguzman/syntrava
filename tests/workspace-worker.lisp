@@ -62,7 +62,7 @@
                (submit-command writer :save-draft (+ project 99) session "foreign")
                (is (eq :rejected (result-status (first (await-results writer 1)))))
                (is (string= "café · λ " (command writer :load-draft project session))))
-          (join-writer writer))))))
+          (join-writer writer)))))))
 
 (test bounded-and-drained
   (with-private-home (home)
