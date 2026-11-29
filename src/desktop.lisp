@@ -143,7 +143,8 @@
                 (adw:init)
                 (gtk:make-application
                  :application-id (if smoke "io.github.sguzman.Syntrava.Smoke"
-                                     "io.github.sguzman.Syntrava")))))
+                                     "io.github.sguzman.Syntrava")
+                 :flags gio:+application-flags-flags-none+))))
     (gtk:connect
      app "activate"
      (lambda (application)
