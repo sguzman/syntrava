@@ -10,7 +10,7 @@ nom develop -c sbcl
 nix flake check --no-update-lock-file -L
 ```
 
-The shell supplies SBCL with FiveAM and CFFI, GTK4/Libadwaita/GLib, pkg-config, native compiler, SQLite, Xvfb. ASDF is bundled with SBCL. S1.1 introduces the first ASDF application system and SBCL saved executable. Run `nix run .#default` for the native pilot, or `nix run .#default -- --smoke` inside a graphical session for the bounded mapped-window check. CI builds the package and runs the installed executable under Xvfb. Actual CI evidence is recorded in STATE.md; Xvfb is not Wayland/IME QA.
+The shell supplies SBCL with FiveAM and CFFI, GTK4/Libadwaita/GLib, pkg-config, native compiler, SQLite, Xvfb. ASDF is bundled with SBCL. S1.1 introduces the first ASDF application system and SBCL saved executable. Run `nix run .#default` for the native pilot, or `nix run .#default -- --smoke` inside a graphical session for the bounded mapped-window check. CI builds the package and runs the installed executable under Xvfb. Actual CI evidence is recorded in STATE.md. Xvfb and headless Weston exercise X11 and Wayland separately; neither proves Hyprland/driver/IME parity. SBCL floating-point traps are masked only during the native GTK lifecycle to accommodate C graphics libraries. Prior trap state is restored on exit; domain/worker numerical code must retain normal Lisp error handling. If host startup still fails, compare the same pinned executable with GSK_RENDERER=cairo and record the exact error; do not modify the user's system Fontconfig files. Host font warnings are a separate compatibility concern.
 
 ## Implementation standard
 

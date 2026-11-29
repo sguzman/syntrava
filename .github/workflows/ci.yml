@@ -36,5 +36,26 @@ jobs:
             timeout 30s nix run --no-update-lock-file .#default -- --smoke | tee native-smoke.log
             grep -q "SYNTRAVA_NATIVE_WINDOW PASS" native-smoke.log
           '
+      - name: Installed native Wayland window smoke
+        run: |
+          nix develop --no-update-lock-file -c bash -euc '
+            export XDG_RUNTIME_DIR="$(mktemp -d)"
+            chmod 700 "$XDG_RUNTIME_DIR"
+            export WAYLAND_DISPLAY=syntrava-ci
+            export GDK_BACKEND=wayland GSK_RENDERER=cairo
+            unset DISPLAY
+            weston --backend=headless --renderer=pixman --socket="$WAYLAND_DISPLAY" --idle-time=0 > weston.log 2>&1 &
+            pid=$!
+            trap "kill $pid 2>/dev/null || true; rm -rf \"$XDG_RUNTIME_DIR\"" EXIT
+            for i in $(seq 1 100); do
+              [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] && break
+              if ! kill -0 "$pid" 2>/dev/null; then cat weston.log; exit 1; fi
+              sleep 0.1
+            done
+            [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || { cat weston.log; exit 1; }
+            set -o pipefail
+            timeout 30s dbus-run-session -- nix run --no-update-lock-file .#default -- --smoke | tee native-wayland-smoke.log
+            grep -q "SYNTRAVA_NATIVE_WINDOW PASS" native-wayland-smoke.log
+          '
       - name: Lock unchanged
         run: git diff --exit-code -- flake.lock

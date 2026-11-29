@@ -7,7 +7,7 @@
       pkgs = import nixpkgs { inherit system; };
       lisp = pkgs.sbcl.withPackages (ps: [ ps.fiveam ps.cffi ]);
       native = with pkgs; [ gtk4 libadwaita glib sqlite ];
-      tools = [ lisp pkgs.pkg-config pkgs.stdenv.cc pkgs.xorg.xorgserver ];
+      tools = [ lisp pkgs.pkg-config pkgs.stdenv.cc pkgs.xorg-server pkgs.weston pkgs.dbus ];
       libraryPath = pkgs.lib.makeLibraryPath native;
       package = pkgs.stdenvNoCC.mkDerivation {
         pname = "syntrava";

@@ -89,7 +89,7 @@
       (format *error-output* "Native activation: ~A~%" condition)
       (application-quit application))))
 
-(defun main ()
+(defun run-native-application ()
   "Load native libraries and run one GTK application on the main thread."
   (setf *window* (cffi:null-pointer)
         *smoke* (member "--smoke" (uiop:command-line-arguments) :test #'string=)
@@ -113,8 +113,18 @@
                                    (cffi:null-pointer) (cffi:null-pointer) 0)
                    (application-run application 0 (cffi:null-pointer)))
               (object-unref application))))
-      (uiop:quit (if (or *callback-failed*
-                         (and *smoke* (not *smoke-passed*)))
-                     1
-                     status)))))
+      (if (or *callback-failed*
+              (and *smoke* (not *smoke-passed*)))
+          1
+          status))))
+
+(defun main ()
+  "Use the native C floating-point environment during the GTK lifecycle."
+  ;; GTK/GSK and display drivers expect IEEE exceptions to be masked.
+  ;; Restore SBCL's previous trap state when leaving this native boundary.
+  ;; Do not apply this policy to future domain or background worker code.
+  (uiop:quit
+   (sb-int:with-float-traps-masked (:divide-by-zero :invalid :overflow
+                                    :underflow :inexact)
+     (run-native-application))))
 
