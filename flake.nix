@@ -9,7 +9,8 @@
       # Evaluate the high-level binding separately from the working native pilot.
       bindingLisp = pkgs.sbcl.withPackages (ps: [
         ps.cl-gtk4
-      ] ++ pkgs.lib.optional (ps ? "cl-gtk4.adw") ps."cl-gtk4.adw");
+        ps.cl-gtk4_dot_adw
+      ]);
       bindingNative = with pkgs; [
         gtk4 libadwaita glib gobject-introspection graphene pango
         gdk-pixbuf cairo harfbuzz
