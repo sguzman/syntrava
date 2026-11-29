@@ -20,3 +20,15 @@
   :perform (test-op (op system)
              (declare (ignore op system))
              (uiop:symbol-call :syntrava/store-tests :run-tests)))
+
+(asdf:defsystem "syntrava/workspace-worker"
+  :depends-on ("syntrava/store")
+  :components ((:file "src/workspace-worker"))
+  :in-order-to ((test-op (test-op "syntrava/worker-tests"))))
+
+(asdf:defsystem "syntrava/worker-tests"
+  :depends-on ("syntrava/workspace-worker" "fiveam")
+  :components ((:file "tests/workspace-worker"))
+  :perform (test-op (op system)
+             (declare (ignore op system))
+             (uiop:symbol-call :syntrava/worker-tests :run-tests)))

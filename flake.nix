@@ -62,7 +62,8 @@
           sbcl --no-userinit --no-sysinit --non-interactive \
             --eval '(require :asdf)' \
             --eval '(asdf:load-asd (truename "syntrava.asd"))' \
-            --eval '(asdf:test-system :syntrava/store)'
+            --eval '(asdf:test-system :syntrava/store)' \
+            --eval '(asdf:test-system :syntrava/workspace-worker)'
           touch "$out"
         '';
         gtk-binding = pkgs.runCommand "syntrava-gtk-binding-probe" {
