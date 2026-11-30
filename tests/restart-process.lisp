@@ -1,7 +1,7 @@
 ;;;; Run in two separate SBCL processes with the same private XDG_STATE_HOME.
 (require :asdf)
 (asdf:load-system "syntrava/workspace-worker")
-(let* ((phase (second (uiop:command-line-arguments)))
+(let* ((phase (first (uiop:command-line-arguments)))
        (writer (syntrava/workspace-worker:start-writer))
        (draft "Restart acceptance: café · λ 🐈  "))
   (labels ((result ()
