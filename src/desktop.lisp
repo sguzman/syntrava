@@ -6,7 +6,7 @@
 
 (defstruct workspace-ui
   writer rail-toggle rail body title subtitle reader composer status
-  project-button session-button new-project new-session send
+  project-button session-button new-project new-session send rename-entry rename-project rename-session
   current-project current-session projects sessions
   (pending (make-hash-table))
   (draft-generation 0)
@@ -64,7 +64,8 @@
   (setf (workspace-ui-transition ui) value)
   (dolist (widget (list (workspace-ui-composer ui) (workspace-ui-new-project ui)
                         (workspace-ui-new-session ui) (workspace-ui-project-button ui)
-                        (workspace-ui-session-button ui)))
+                        (workspace-ui-session-button ui) (workspace-ui-rename-entry ui)
+                        (workspace-ui-rename-project ui) (workspace-ui-rename-session ui)))
     (setf (gtk:widget-sensitive-p widget) (not value))))
 
 (defun change-workspace (ui command args)
@@ -112,6 +113,8 @@
                  (submit ui :create-session (list project "New conversation") :create-session)))
               (:create-session
                (set-status ui "Conversation created · loading")
+               (request-snapshot ui))
+              ((:rename-project :rename-session)
                (request-snapshot ui))
               (:select-project
                (set-status ui "Project selected · loading")
@@ -231,6 +234,9 @@
          (session-button (gtk:make-button :label "Loading conversation…"))
          (new-project (gtk:make-button :label "+ New project"))
          (new-session (gtk:make-button :label "+ New conversation"))
+         (rename-entry (gtk:make-entry))
+         (rename-project (gtk:make-button :label "Rename project"))
+         (rename-session (gtk:make-button :label "Rename conversation"))
          (title (label "Welcome to Syntrava" "title-1"))
          (subtitle (label "Local workspace" "dim-label"))
          (reader (gtk:make-text-view))
@@ -241,7 +247,9 @@
                                 :rail rail :body body :title title :subtitle subtitle
                                 :reader reader :composer composer :status status
                                 :project-button project-button :session-button session-button
-                                :new-project new-project :new-session new-session :send send)))
+                                :new-project new-project :new-session new-session :send send
+                                :rename-entry rename-entry :rename-project rename-project
+                                :rename-session rename-session)))
     (setf (adw:header-bar-title-widget header)
           (adw:make-window-title :title "Syntrava" :subtitle "Local workspace")
           (adw:window-content window) root
@@ -285,6 +293,7 @@
       (append-widgets footer status send)
       (append-widgets rail (label "PROJECTS" "caption") project-button new-project
                       (label "CONVERSATIONS" "caption") session-button new-session)
+      (append-widgets rail (label "RENAME" "caption") rename-entry rename-project rename-session)
       (append-widgets body title subtitle reader-scroll
                       (label "MESSAGE" "heading") composer-scroll footer))
     (labels ((toggle-rail ()
@@ -306,6 +315,21 @@
                          (change-workspace ui :create-session
                                            (list (workspace-ui-current-project ui) "New conversation"))
                          (set-status ui "Create a project first"))))
+      (gtk:connect rename-project "clicked"
+                   (lambda (widget)
+                     (declare (ignore widget))
+                     (when (workspace-ui-current-project ui)
+                       (change-workspace ui :rename-project
+                                         (list (workspace-ui-current-project ui)
+                                               (gir:invoke (rename-entry 'get-text)))))))
+      (gtk:connect rename-session "clicked"
+                   (lambda (widget)
+                     (declare (ignore widget))
+                     (when (workspace-ui-current-session ui)
+                       (change-workspace ui :rename-session
+                                         (list (workspace-ui-current-project ui)
+                                               (workspace-ui-current-session ui)
+                                               (gir:invoke (rename-entry 'get-text)))))))
       (gtk:connect project-button "clicked"
                    (lambda (widget) (declare (ignore widget)) (cycle-project ui)))
       (gtk:connect session-button "clicked"
