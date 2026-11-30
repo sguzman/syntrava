@@ -52,7 +52,7 @@
                  (setf (char text 0) #\X)
                  (let ((results (await-results writer 2)))
                    (is (equal (list id next) (mapcar #'result-id results)))
-                   (is (every (lambda (r) (eq :ok (result-status r))) results))))
+                   (is (every (lambda (r) (eq :ok (result-status r))) results)))))
           (join-writer writer)))
       (let* ((path (private-workspace-path home))
              (mode (sb-posix:stat-mode (sb-posix:stat (namestring path)))))
@@ -68,7 +68,7 @@
                (submit-command writer :save-draft (+ project 99) session "foreign")
                (is (eq :rejected (result-status (first (await-results writer 1)))))
                (is (string= "café · λ " (command writer :load-draft project session))))
-          (join-writer writer)))))))
+          (join-writer writer))))))
 
 (test bounded-and-drained
   (with-private-home (home)
