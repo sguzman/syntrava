@@ -360,7 +360,12 @@
   (let* ((args (uiop:command-line-arguments))
          (smoke (member "--smoke" args :test #'string=))
          (narrow (member "--narrow" args :test #'string=))
-         (writer (syntrava/workspace-worker:start-writer))
+         (scratch (when smoke
+                    (uiop:ensure-directory-pathname
+                     (string (sb-posix:mkdtemp
+                              (namestring (merge-pathnames "syntrava-smoke-XXXXXX"
+                                                          (uiop:temporary-directory))))))))
+         (writer (syntrava/workspace-worker:start-writer :state-home scratch))
          (ui nil)
          (failed nil)
          (app (progn
@@ -414,9 +419,12 @@
                      (gio:application-quit app))))
                (if (or failed *smoke-passed*) nil t)))))
       (declare (ignore timer))
-      (let ((status (gtk:application-run app nil)))
+      (unwind-protect
+           (let ((status (gtk:application-run app nil)))
+             (if (or failed (and smoke (not *smoke-passed*))) 1 status))
         (syntrava/workspace-worker:join-writer writer)
-        (if (or failed (and smoke (not *smoke-passed*))) 1 status)))))
+        (when scratch
+          (uiop:delete-directory-tree scratch :validate t :if-does-not-exist :ignore))))))
 
 (defun main ()
   (uiop:quit
