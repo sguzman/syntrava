@@ -421,6 +421,16 @@
       (declare (ignore timer))
       (unwind-protect
            (let ((status (gtk:application-run app nil)))
+             ;; GTK is no longer dispatching timers. Capture the final composer
+             ;; buffer before stopping the FIFO writer, including edits made
+             ;; less than the debounce interval before the window closed.
+             ;; This is a best-effort queue acceptance, not a durable ack.
+             (when (and ui (not smoke) (workspace-ui-ready-p ui)
+                        (workspace-ui-current-session ui))
+               (unless (save-current-draft ui :close-flush)
+                 (setf failed t)
+                 (format *error-output*
+                         "Final draft could not be queued; save unconfirmed.~%")))
              (if (or failed (and smoke (not *smoke-passed*))) 1 status))
         (syntrava/workspace-worker:join-writer writer)
         (when scratch
