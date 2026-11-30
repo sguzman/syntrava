@@ -49,6 +49,9 @@ jobs:
             grep -q "SYNTRAVA_PERSISTENT_WORKSPACE PASS" native-smoke.log
             timeout 30s nix run --no-update-lock-file .#default -- --smoke --narrow | tee native-narrow-smoke.log
             grep -q "SYNTRAVA_PERSISTENT_WORKSPACE PASS" native-narrow-smoke.log
+            # --smoke must never initialize or mutate the real state root.
+            test ! -e "$XDG_STATE_HOME/syntrava"
+            echo "SYNTRAVA_SMOKE_ISOLATION PASS"
           '
       - name: Installed native Wayland window smoke
         run: |
@@ -75,6 +78,8 @@ jobs:
             # The app and compositor remain pinned Nix packages.
             timeout 30s /usr/bin/dbus-run-session --dbus-daemon=/usr/bin/dbus-daemon -- nix run --no-update-lock-file .#default -- --smoke | tee native-wayland-smoke.log
             grep -q "SYNTRAVA_PERSISTENT_WORKSPACE PASS" native-wayland-smoke.log
+            test ! -e "$XDG_STATE_HOME/syntrava"
+            echo "SYNTRAVA_WAYLAND_SMOKE_ISOLATION PASS"
           '
       - name: Capture installed native workspace screenshots
         run: nix develop --no-update-lock-file -c bash scripts/capture-workspace.sh qa-screenshots
