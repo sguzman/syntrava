@@ -21,6 +21,17 @@ jobs:
         run: |
           nix develop --no-update-lock-file -c sbcl --version
           nix develop --no-update-lock-file -c pkg-config --modversion gtk4 libadwaita-1 glib-2.0 sqlite3
+      - name: Verify workspace survives a separate process restart
+        run: |
+          nix develop --no-update-lock-file -c bash -euc '
+            export XDG_STATE_HOME="$(mktemp -d)"
+            chmod 700 "$XDG_STATE_HOME"
+            trap "rm -rf \"$XDG_STATE_HOME\"" EXIT
+            sbcl --script tests/restart-process.lisp create | tee restart-create.log
+            sbcl --script tests/restart-process.lisp reopen | tee restart-reopen.log
+            grep -q "SYNTRAVA_RESTART_CREATE PASS" restart-create.log
+            grep -q "SYNTRAVA_RESTART_REOPEN PASS" restart-reopen.log
+          '
       - name: Installed native window smoke
         run: |
           nix develop --no-update-lock-file -c bash -euc '
