@@ -1,5 +1,6 @@
 ;;;; Run in two separate SBCL processes with the same private XDG_STATE_HOME.
 (require :asdf)
+(pushnew (uiop:getcwd) asdf:*central-registry* :test #'equal)
 (asdf:load-system "syntrava/workspace-worker")
 (let* ((phase (first (uiop:command-line-arguments)))
        (writer (syntrava/workspace-worker:start-writer))
